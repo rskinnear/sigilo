@@ -1,0 +1,34 @@
+<resources>
+    <string name="tagline">Un teclado que deja en este teléfono lo que se escribe.</string>
+    <string name="step_enable">1. Activar Sigilo</string>
+    <string name="step_choose">2. Usarlo como teclado</string>
+    <string name="done">Listo: %s</string>
+    <string name="warning">Android advierte sobre todos los teclados que podrían recopilar lo que se escribe. Sigilo no tiene permiso de internet, así que no tiene cómo enviarlo.</string>
+    <string name="try_here">Probarlo aquí</string>
+    <string name="writing">Escritura</string>
+    <string name="main_language">Idioma principal</string>
+    <string name="main_language_note">Entiende los dos a la vez. Este decide las letras y qué idioma gana en un empate.</string>
+    <string name="number_row">Fila de números</string>
+    <string name="vibrate">Vibrar con cada tecla</string>
+    <string name="height">Altura de las teclas</string>
+    <string name="low">Baja</string><string name="medium">Media</string><string name="tall">Alta</string>
+    <string name="theme">Colores</string>
+    <string name="system">Los del teléfono</string><string name="light">Claro</string><string name="dark">Oscuro</string>
+    <string name="learning">Aprendizaje</string>
+    <string name="learn">Aprender de lo que escribo</string>
+    <string name="learn_note">Cuenta qué palabras se usan y cuál sigue a cuál. Nunca en contraseñas ni en ventanas privadas. Queda en este teléfono y no entra en las copias de seguridad.</string>
+    <string name="see_learned">Ver lo aprendido</string>
+    <string name="learned">Lo aprendido</string>
+    <string name="nothing_learned">Todavía nada.</string>
+    <string name="forget_question">¿Olvidar «%s»?</string>
+    <string name="forget">Olvidar</string>
+    <string name="forget_all">Borrar todo</string>
+    <string name="forget_all_question">¿Borrar todo lo aprendido? No se puede deshacer.</string>
+    <string name="cancel">Cancelar</string><string name="close">Cerrar</string>
+    <string name="about">Acerca de</string>
+    <string name="about_text">Sigilo %s. Software libre bajo GPL 3.0, sin garantía.</string>
+    <string name="see_permissions">Ver sus permisos</string>
+    <string name="see_source">Código y créditos</string>
+    <string name="not_learning">Aquí no se aprende nada</string>
+    <string name="key_erase">Borrar</string>
+</resources>

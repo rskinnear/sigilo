@@ -1,0 +1,14 @@
+.tools/
+.gradle/
+.kotlin/
+build/
+data/raw/
+data/eval/
+web/dist/
+__pycache__/
+.idea/
+local.properties
+*.iml
+*.jks
+*.keystore
+signing.properties

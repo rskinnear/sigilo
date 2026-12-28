@@ -1,0 +1,201 @@
+package sigilo.devicetest
+
+import android.app.Activity
+import android.app.Instrumentation
+import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.graphics.Bitmap
+import android.os.Bundle
+import android.os.SystemClock
+import android.text.InputType
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.WindowInsets
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
+import android.widget.LinearLayout
+import java.io.File
+import kotlin.math.abs
+
+/** An app with one field, which each test changes. */
+class Fields : Activity() {
+    lateinit var field: EditText
+    @Volatile var action = 0
+
+    override fun onCreate(state: Bundle?) { super.onCreate(state); show(InputType.TYPE_CLASS_TEXT, 0, "") }
+
+    fun show(type: Int, options: Int, text: String) {
+        action = 0
+        field = EditText(this).apply {
+            inputType = type; imeOptions = options; textSize = 22f
+            setText(text); setSelection(text.length)
+            setOnEditorActionListener { _, id, _ -> action = id; true }
+        }
+        setContentView(LinearLayout(this).apply { setPadding(40, 160, 40, 0); addView(field, LinearLayout.LayoutParams(-1, -2)) })
+        field.requestFocus()
+        field.post { getSystemService(InputMethodManager::class.java).showSoftInput(field, 0) }
+    }
+}
+
+/** Uses the keyboard from outside, as a person would: fingers on the screen, and then it looks at what the app got. */
+class Fingers : Instrumentation() {
+    private lateinit var app: Fields
+    private var failed = 0
+    private val out = StringBuilder()
+    private val dp get() = app.resources.displayMetrics.density
+    private val wide get() = app.window.decorView.width.toFloat()
+    private val unit get() = (wide - 8 * dp) / 10
+    private var row = 54f
+    private var top = 0f // of the letters, on the screen
+
+    private val sentences = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+    private val lower = InputType.TYPE_CLASS_TEXT
+    private val many = sentences or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+
+    override fun onCreate(args: Bundle?) { super.onCreate(args); start() }
+
+    override fun onStart() {
+        try { run() } catch (e: Throwable) { failed++; out.append("FAIL stopped: ").append(e.stackTraceToString()).append('\n') }
+        finish(if (failed == 0) Activity.RESULT_OK else Activity.RESULT_CANCELED, Bundle().apply { putString("stream", "\n$out${if (failed == 0) "ALL OK" else "$failed FAILED"}\n") })
+    }
+
+    private fun run() {
+        app = startActivitySync(Intent(targetContext, Fields::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as Fields
+        // The first time it has to read its dictionaries.
+        check("the dictionaries are read", waitFor(20000) { open(lower); type("hols "); text() == "hola " }, true)
+
+        open(sentences); type("hols mumdo "); check("corrects taps", text(), "Hola mundo ")
+        open(sentences); swipe("hola"); picture("swiped"); swipe("mundo"); check("reads swipes", text(), "Hola mundo")
+        type("⌫"); check("takes back a swipe", text(), "Hola")
+        open(lower); swipe("the"); swipe("house"); check("reads English too", text(), "the house")
+        open(lower); type("tengi "); type("⌫"); check("gives back what was typed", text(), "tengi ")
+        open(lower); type("medellin "); check("puts accents and capitals", text(), "Medellín ")
+        open(lower, text = "calle "); type("⌫⌫⌫ma "); check("goes on with a word already there", text(), "calma ")
+        open(lower); together("casa"); type(" "); check("overlapping fingers", text(), "casa ")
+        open(lower); letter('a', 600); check("a held key", text(), "á")
+        open(lower); type("hola?"); check("signs", text(), "hola?")
+        open(lower, text = "hola mundo bien casa"); at(9.25f, 2.5f, 3500); check("holding erase", text(), "")
+        open(many); type("hola\nmundo "); check("a new line", text(), "Hola\nMundo ")
+        open(lower, text = "abcdef"); drag(3.8f, 3.5f, -1.4f); type("x"); check("the space bar moves the cursor", text(), "abcxdef")
+        open(lower, text = "casa"); select(2); type("x"); check("the middle of a word", text(), "caxsa")
+        open(lower); type("mumd"); select(0); type("a"); check("moving away while writing", text(), "amumd")
+
+        open(lower); type("hola"); at(3f, 3.5f); SystemClock.sleep(500); picture("emojis"); at(0.5f, 0.3f); at(0.5f, 3.6f); SystemClock.sleep(200)
+        check("an emoji", text().startsWith("hola ") && text().length > 6, true)
+        type("⌫"); check("erases a whole emoji", text(), "hola ")
+
+        val secret = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        open(secret); type("hols mumdo"); picture("password"); check("a password stays as typed", text(), "hols mumdo")
+        open(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI); type("sigilo.io"); check("an address stays as typed", text(), "sigilo.io")
+        open(InputType.TYPE_CLASS_NUMBER); at(1.3f, 0.5f); at(3.9f, 1.5f); picture("numbers"); check("a number", text(), "15")
+        open(InputType.TYPE_CLASS_PHONE); at(3.9f, 3.5f, 600); at(1.3f, 0.5f); check("a phone number", text(), "+1")
+        open(lower, EditorInfo.IME_ACTION_SEARCH); type("casa"); at(9.2f, 3.5f); SystemClock.sleep(200)
+        check("the search key", "${text()} ${app.action}", "casa ${EditorInfo.IME_ACTION_SEARCH}")
+
+        open(sentences); val times = ArrayList<Long>()
+        for (c in "manana vamos a hacer mercado ") times.add(timed { if (c == ' ') at(5.5f, 3.5f, 20, 0) else letter(c, 20, 0) })
+        SystemClock.sleep(200); check("a sentence", text(), "Mañana vamos a hacer mercado ")
+        out.append("ms from lifting the finger to the text changing, ${times.size} taps: middle ${times.sorted()[times.size / 2]}, worst ${times.max()}\n")
+        picture("sentence")
+
+        runOnMainSync { app.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
+        SystemClock.sleep(2500); row = 42f
+        open(sentences); type("hols "); swipe("mundo"); picture("landscape"); check("lying down", text(), "Hola mundo")
+    }
+
+    // Looking
+
+    private fun check(what: String, got: Any, want: Any) {
+        val ok = got == want
+        if (!ok) { failed++; picture("failed-$failed") }
+        out.append(if (ok) "ok   $what\n" else "FAIL $what: got «$got», wanted «$want»\n")
+    }
+    private fun text(): String { waitForIdleSync(); SystemClock.sleep(80); var t = ""; runOnMainSync { t = app.field.text.toString() }; return t }
+    private fun waitFor(limit: Long, ready: () -> Boolean): Boolean {
+        val end = SystemClock.uptimeMillis() + limit
+        while (SystemClock.uptimeMillis() < end) { if (ready()) return true; SystemClock.sleep(300) }
+        return false
+    }
+    private fun picture(name: String) {
+        SystemClock.sleep(250)
+        File(app.getExternalFilesDir(null), "$name.png").outputStream().use { uiAutomation.takeScreenshot()?.compress(Bitmap.CompressFormat.PNG, 90, it) }
+    }
+
+    private fun open(type: Int, options: Int = 0, text: String = "") {
+        runOnMainSync { app.show(type, options, text) }
+        waitFor(6000) { var up = false; runOnMainSync { up = app.window.decorView.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true }; up }
+        SystemClock.sleep(350)
+        runOnMainSync {
+            val view = app.window.decorView
+            val at = IntArray(2).also(view::getLocationOnScreen)
+            val ime = view.rootWindowInsets.getInsets(WindowInsets.Type.ime()).bottom
+            top = at[1] + view.height - ime + 46 * dp
+        }
+    }
+    private fun select(at: Int) { runOnMainSync { app.field.setSelection(at) }; SystemClock.sleep(150) }
+
+    // Fingers. Places are in key widths and rows from the first letter's corner.
+
+    private fun x(u: Float) = 4 * dp + u * unit
+    private fun y(r: Float) = top + r * row * dp
+    private fun place(c: Char): Pair<Float, Float> {
+        val rows = listOf("qwertyuiop" to 0f, "asdfghjklñ" to 0f, "zxcvbnm" to 1.5f)
+        val r = rows.indexOfFirst { c in it.first }
+        return rows[r].let { (keys, from) -> from + keys.indexOf(c) + 0.5f } to r + 0.5f
+    }
+    private fun type(keys: String) {
+        for (c in keys) when (c) {
+            ' ' -> at(5.5f, 3.5f)
+            '⌫' -> at(9.25f, 2.5f)
+            '\n' -> at(9.25f, 3.5f)
+            '.' -> at(8f, 3.5f)
+            '?' -> at(8f, 3.5f, 600)
+            else -> letter(c)
+        }
+    }
+    private fun letter(c: Char, hold: Long = 25, after: Long = 25) = place(c).let { (u, r) -> at(u, r, hold, after) }
+    private fun at(u: Float, r: Float, hold: Long = 25, after: Long = 25) {
+        val t = SystemClock.uptimeMillis()
+        send(t, MotionEvent.ACTION_DOWN, listOf(x(u) to y(r))); SystemClock.sleep(hold)
+        send(t, MotionEvent.ACTION_UP, listOf(x(u) to y(r))); SystemClock.sleep(after)
+    }
+    private fun drag(u: Float, r: Float, by: Float) {
+        val t = SystemClock.uptimeMillis()
+        send(t, MotionEvent.ACTION_DOWN, listOf(x(u + 2) to y(r)))
+        for (i in 1..20) { SystemClock.sleep(12); send(t, MotionEvent.ACTION_MOVE, listOf(x(u + 2 + by * i / 20) to y(r))) }
+        send(t, MotionEvent.ACTION_UP, listOf(x(u + 2 + by) to y(r))); SystemClock.sleep(300)
+    }
+    private fun swipe(word: String) {
+        val keys = word.map(::place)
+        val path = ArrayList<Pair<Float, Float>>()
+        for ((a, b) in keys.zipWithNext()) for (i in 0 until 12) path.add(x(a.first + (b.first - a.first) * i / 12) to y(a.second + (b.second - a.second) * i / 12))
+        path.add(x(keys.last().first) to y(keys.last().second))
+        val t = SystemClock.uptimeMillis()
+        path.forEachIndexed { i, p -> send(t, if (i == 0) MotionEvent.ACTION_DOWN else MotionEvent.ACTION_MOVE, listOf(p)); SystemClock.sleep(8) }
+        send(t, MotionEvent.ACTION_UP, listOf(path.last())); SystemClock.sleep(150)
+    }
+    /** Each finger lands before the last one leaves. */
+    private fun together(word: String) = word.map(::place).map { (u, r) -> x(u) to y(r) }.zipWithNext().forEachIndexed { i, (a, b) ->
+        if (i % 2 == 1) return@forEachIndexed
+        val t = SystemClock.uptimeMillis()
+        send(t, MotionEvent.ACTION_DOWN, listOf(a)); SystemClock.sleep(20)
+        send(t, MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), listOf(a, b)); SystemClock.sleep(20)
+        send(t, MotionEvent.ACTION_POINTER_UP, listOf(a, b)); SystemClock.sleep(10)
+        send(t, MotionEvent.ACTION_UP, listOf(b), 1); SystemClock.sleep(20)
+    }
+    private fun timed(act: () -> Unit): Long {
+        var before = ""; runOnMainSync { before = app.field.text.toString() }
+        act()
+        val t = SystemClock.uptimeMillis()
+        while (SystemClock.uptimeMillis() - t < 1000) { var now = ""; runOnMainSync { now = app.field.text.toString() }; if (now != before) break; SystemClock.sleep(1) }
+        return abs(SystemClock.uptimeMillis() - t)
+    }
+    private fun send(start: Long, action: Int, points: List<Pair<Float, Float>>, firstId: Int = 0) {
+        val ids = Array(points.size) { MotionEvent.PointerProperties().apply { id = firstId + it; toolType = MotionEvent.TOOL_TYPE_FINGER } }
+        val coords = Array(points.size) { MotionEvent.PointerCoords().apply { x = points[it].first; y = points[it].second; pressure = 1f; size = 1f } }
+        val e = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, points.size, ids, coords, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
+        uiAutomation.injectInputEvent(e, true)
+        e.recycle()
+    }
+}

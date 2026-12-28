@@ -1,0 +1,35 @@
+<resources>
+    <string name="languages" translatable="false">Español · English</string>
+    <string name="tagline">A keyboard that keeps what you type on this phone.</string>
+    <string name="step_enable">1. Turn on Sigilo</string>
+    <string name="step_choose">2. Use it as the keyboard</string>
+    <string name="done">Done: %s</string>
+    <string name="warning">Android warns about every keyboard that it could collect what you type. Sigilo has no internet permission, so it has no way to send it.</string>
+    <string name="try_here">Try it here</string>
+    <string name="writing">Typing</string>
+    <string name="main_language">Main language</string>
+    <string name="main_language_note">It understands both at once. This one decides the letters and which language wins a tie.</string>
+    <string name="number_row">Number row</string>
+    <string name="vibrate">Vibrate on each key</string>
+    <string name="height">Key height</string>
+    <string name="low">Low</string><string name="medium">Medium</string><string name="tall">Tall</string>
+    <string name="theme">Colours</string>
+    <string name="system">Same as the phone</string><string name="light">Light</string><string name="dark">Dark</string>
+    <string name="learning">Learning</string>
+    <string name="learn">Learn from what I type</string>
+    <string name="learn_note">It counts which words you use and which one follows which. Never in passwords or private windows. It stays on this phone and is left out of backups.</string>
+    <string name="see_learned">See what it learned</string>
+    <string name="learned">Learned</string>
+    <string name="nothing_learned">Nothing yet.</string>
+    <string name="forget_question">Forget “%s”?</string>
+    <string name="forget">Forget</string>
+    <string name="forget_all">Erase everything</string>
+    <string name="forget_all_question">Erase everything it learned? This can’t be undone.</string>
+    <string name="cancel">Cancel</string><string name="close">Close</string>
+    <string name="about">About</string>
+    <string name="about_text">Sigilo %s. Free software under GPL 3.0, with no warranty.</string>
+    <string name="see_permissions">See its permissions</string>
+    <string name="see_source">Source code and credits</string>
+    <string name="not_learning">Nothing is learned here</string>
+    <string name="key_erase">Erase</string>
+</resources>

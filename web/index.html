@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- The page can only talk to where it came from: what is typed has nowhere to go. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<title>Sigilo</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Sigilo</h1>
+    <nav>
+      <button id="mode-free" aria-pressed="true">Escribir</button>
+      <button id="mode-practice" aria-pressed="false">Practicar</button>
+      <button id="open-learned">Lo aprendido</button>
+    </nav>
+  </header>
+
+  <section id="practice" hidden>
+    <p id="target"></p>
+    <p id="score"></p>
+    <div class="row">
+      <button id="skip">Otra frase</button>
+      <button id="practice-lang">Español</button>
+      <button id="download">Descargar mis trazos</button>
+    </div>
+  </section>
+
+  <section id="screen" aria-live="polite"><span id="text"></span><span id="current"></span><span id="caret"></span></section>
+
+  <section id="keyboard" aria-label="Teclado">
+    <div id="bar"></div>
+    <div id="letters"><canvas id="trail"></canvas></div>
+    <div id="bottom"></div>
+    <div id="more" hidden></div>
+  </section>
+</main>
+
+<dialog id="ask">
+  <h2>¿Querés que aprenda cómo escribís?</h2>
+  <p>Cuenta qué palabras usás y cuál suele seguir a cuál. Queda guardado en este navegador, no se envía a ningún lado, y podés verlo, apagarlo o borrarlo cuando quieras.</p>
+  <div class="row"><button id="ask-no">No, gracias</button><button id="ask-yes">Sí, aprender</button></div>
+</dialog>
+
+<dialog id="learned">
+  <h2>Lo aprendido</h2>
+  <label><input type="checkbox" id="learning"> Aprender de lo que escribo</label>
+  <p id="learned-count"></p>
+  <ul id="learned-list"></ul>
+  <div class="row"><button id="forget-all">Borrar todo</button><button id="learned-close">Cerrar</button></div>
+</dialog>
+</body>
+</html>

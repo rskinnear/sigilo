@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# ./dev test | apk | install | device [FOLDER] | build | web | phone | data | eval [taps-es|taps-en|swipes|swipes-dev|swipes-es|train ...]
+set -euo pipefail
+cd "$(dirname "$0")"
+[ -d .tools/jdk ] && export JAVA_HOME="$PWD/.tools/jdk"
+[ -d .tools/android-sdk ] && export ANDROID_HOME="$PWD/.tools/android-sdk"
+[ -d .tools/gradle-home ] && export GRADLE_USER_HOME="$PWD/.tools/gradle-home"
+gradle() { ./gradlew --console=plain -q "$@"; }
+apk=android/build/outputs/apk/release/android-release.apk
+case "${1:-}" in
+  test) gradle :engine:jvmTest ;;
+  apk) # the keyboard for Android, checking that it asks for nothing
+    gradle :android:assembleRelease
+    asked=$("$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)/aapt2" dump permissions "$apk" | grep -v '^package:' || true)
+    [ -z "$asked" ] || { echo "It asks for permissions: $asked" >&2; exit 1; }
+    ls -la "$apk" ;;
+  install) adb -d install -r "$apk" ;;
+  device) # uses the keyboard on a running emulator, with simulated fingers; the pictures go to the folder
+    gradle :android:assembleRelease :device-test:assembleDebug
+    ime=io.github.rskinnear.sigilo/sigilo.keyboard.SigiloService
+    adb -e install -r "$apk" >/dev/null; adb -e install -r device-test/build/outputs/apk/debug/device-test-debug.apk >/dev/null
+    adb -e shell pm clear io.github.rskinnear.sigilo >/dev/null
+    adb -e shell "ime enable $ime && ime set $ime && settings put secure show_ime_with_hard_keyboard 1" >/dev/null
+    adb -e logcat -c
+    result=$(adb -e shell am instrument -w sigilo.devicetest/.Fingers); echo "$result"
+    [ -z "${2:-}" ] || adb -e pull /sdcard/Android/data/sigilo.devicetest/files/. "$2" >/dev/null
+    crashes=$(adb -e logcat -d -b crash); [ -z "$crashes" ] || { echo "$crashes"; exit 1; }
+    grep -q 'ALL OK' <<<"$result" ;;
+  build) gradle :engine:jsBrowserProductionLibraryDistribution && tools/build_web.sh ;;
+  web) python3 -m http.server --directory web/dist --bind "${2:-127.0.0.1}" 5180 ;;
+  phone) # with `./dev web` running and the phone on USB: opens the demo on it
+    adb reverse tcp:5180 tcp:5180 >/dev/null && adb shell am start -a android.intent.action.VIEW -d http://127.0.0.1:5180/ ;;
+  data) tools/get_data.sh && python3 -I tools/build_data.py ;;
+  eval)
+    shift; gradle :engine:compileKotlinJvm
+    cp="engine/build/classes/kotlin/jvm/main:$(find "${GRADLE_USER_HOME:-$HOME/.gradle}" -path '*/files-2.1/*' -name 'kotlin-stdlib-2.4.21.jar' | head -1)"
+    # Each measurement on its own, side by side.
+    for mode in "${@:-swipes}"; do "${JAVA_HOME:-/usr}/bin/java" -Xmx500m -XX:+UseSerialGC -cp "$cp" sigilo.engine.EvalKt "$mode" & done; wait ;;
+  *) sed -n 2p "$0"; exit 1 ;;
+esac
