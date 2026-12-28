@@ -4,6 +4,8 @@ package sigilo.engine
 class Engine(val layout: Layout, languages: List<Language>) {
     val lexicon = Lexicon(layout, languages)
     val personal = Personal()
+    /** What a held key offers for these languages, by key. */
+    val accents: Map<Char, String> = lexicon.accents()
     private val taps = TapDecoder(lexicon)
     private val swipes = SwipeDecoder(lexicon)
 

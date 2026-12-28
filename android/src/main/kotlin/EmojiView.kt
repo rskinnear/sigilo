@@ -89,11 +89,11 @@ class EmojiView(context: Context, private val colors: Colors, private val high: 
         contentDescription = context.getString(R.string.key_erase)
         var since = 0L
         val again = object : Runnable {
-            override fun run() { host.eraseEmoji(); postDelayed(this, max(50, 140 - (SystemClock.uptimeMillis() - since) / 20)) }
+            override fun run() { host.eraseEmoji(); postDelayed(this, max(35, 90 - (SystemClock.uptimeMillis() - since) / 25)) }
         }
         setOnTouchListener { _, e ->
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { since = SystemClock.uptimeMillis(); host.eraseEmoji(); postDelayed(again, 400) }
+                MotionEvent.ACTION_DOWN -> { since = SystemClock.uptimeMillis(); host.eraseEmoji(); postDelayed(again, KeyboardView.HOLD_ERASE) }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> removeCallbacks(again)
             }
             true

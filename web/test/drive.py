@@ -152,7 +152,7 @@ def run(p):
     check("shift twice locks capitals", text(), "CASA |")
 
     clear()
-    for w in ["voy", "hacer", "el", "deploy", "de", "la", "app", "para", "que", "todos", "puedan", "probar", "el", "teclado", "nuevo", "en", "sus", "casas"]:
+    for w in ["voy", "hacer", "el", "deploy", "de", "la", "app", "para", "que", "todos", "puedan", "probar", "el", "teclado", "nuevo", "en", "sus", "casas"] * 2:
         swipe(w)
     full = text(); at = centre(ERASE); lengths = []; touch("touchStart", at); began = time.time()
     while time.time() - began < 3.6:

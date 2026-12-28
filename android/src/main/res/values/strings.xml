@@ -8,7 +8,6 @@
     <string name="try_here">Try it here</string>
     <string name="writing">Typing</string>
     <string name="main_language">Main language</string>
-    <string name="main_language_note">It understands both at once. This one decides the letters and which language wins a tie.</string>
     <string name="number_row">Number row</string>
     <string name="vibrate">Vibrate on each key</string>
     <string name="height">Key height</string>
@@ -30,6 +29,25 @@
     <string name="about_text">Sigilo %s. Free software under GPL 3.0, with no warranty.</string>
     <string name="see_permissions">See its permissions</string>
     <string name="see_source">Source code and credits</string>
-    <string name="not_learning">Nothing is learned here</string>
     <string name="key_erase">Erase</string>
+    <string name="quiet_loading">Reading the dictionaries…</string>
+    <string name="quiet_password">Password: nothing is suggested or learned</string>
+    <string name="quiet_app">This app asked for no suggestions</string>
+    <string name="languages_title">Languages</string>
+    <string name="languages_note">It understands up to three at once. The main one decides the keys and wins a tie.</string>
+    <string name="language_add">Add a language from a file</string>
+    <string name="language_get">Find more languages</string>
+    <string name="language_reading">Reading the file…</string>
+    <string name="language_added">Added: %s</string>
+    <string name="language_bad">Sigilo can’t read a language in that file.</string>
+    <string name="language_letters">That language uses letters Sigilo has no keys for yet.</string>
+    <string name="language_many">Up to three at once. Turn another one off first.</string>
+    <string name="language_remove">Remove %s</string>
+    <string name="count_title">What stayed here</string>
+    <string name="count_none">Nothing written yet.</string>
+    <string name="count_words">%1$s words written since %2$s\n%3$s corrections\n0 sent by Sigilo: it has no way to</string>
+    <string name="count_note">It only keeps the totals. Passwords and private windows are not counted.</string>
+    <string name="count_reset">Start again from zero</string>
+    <string name="remove">Remove</string>
+    <string name="language_page">https://github.com/rskinnear/sigilo/blob/main/docs/languages.md</string>
 </resources>

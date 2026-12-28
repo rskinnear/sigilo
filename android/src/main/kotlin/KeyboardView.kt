@@ -62,13 +62,16 @@ class KeyboardView(
     private val bar = 46 * dp
     private val row = dp * if (flat) 42 else intArrayOf(48, 54, 62)[settings.height]
     private val numberRow = settings.numberRow
+    private val spaceBar = settings.spaceBar
     private val numbers = if (numberRow) row * 0.84f else 0f
     private val side = 4 * dp
     private val gap = 3 * dp
     private val top = bar + numbers
     val wantedHeight = (top + row * 4 + 6 * dp).toInt()
 
-    private var unit = 1f
+    private var unit = 1f // the width of a letter
+    private var tenth = 1f // and of the keys that are always ten to a row
+    private var silence = 0
     private var page = 0 // 0 for letters, or the page of signs
     private var pad: Pad? = null
     private var keys: List<Key> = emptyList()
@@ -96,6 +99,7 @@ class KeyboardView(
         letGo()
         this.pad = pad
         page = 0
+        silence = SigiloService.silenceOf(info)
         enterIcon = if (!SigiloService.hasAction(info)) R.drawable.enter else when (info.imeOptions and EditorInfo.IME_MASK_ACTION) {
             EditorInfo.IME_ACTION_SEARCH -> R.drawable.search
             EditorInfo.IME_ACTION_SEND -> R.drawable.send
@@ -115,11 +119,12 @@ class KeyboardView(
 
     private fun lay() {
         if (width == 0) return
-        unit = (width - 2 * side) / 10
+        tenth = (width - 2 * side) / 10
+        unit = (width - 2 * side) / layout.columns
         keys = pad?.let(::padKeys) ?: letterKeys()
     }
 
-    private fun at(x: Float, y: Float, w: Float, h: Float = row) = RectF(side + x * unit, y, side + (x + w) * unit, y + h)
+    private fun at(x: Float, y: Float, w: Float, h: Float = row, unit: Float = tenth) = RectF(side + x * unit, y, side + (x + w) * unit, y + h)
 
     private fun padKeys(pad: Pad): List<Key> = buildList {
         val rows = listOf("123", "456", "789", pad.last)
@@ -134,13 +139,14 @@ class KeyboardView(
     private fun letterKeys(): List<Key> = buildList {
         if (numberRow) "1234567890".forEachIndexed { i, c -> add(Key(Kind.SIGN, c.toString(), at(i.toFloat(), bar, 1f, numbers))) }
         if (page == 0) layout.letters.forEachIndexed { i, c ->
-            val hint = if (numberRow) "" else MORE[c]?.firstOrNull { it.isDigit() }?.toString() ?: ""
-            add(Key(Kind.LETTER, c.toString(), at(layout.x[i] - 0.5f, top + (layout.y[i] / Layout.ROW - 0.5f) * row, 1f), hint))
+            val hint = if (numberRow) "" else digit(c)
+            add(Key(Kind.LETTER, c.toString(), at(layout.x[i] - 0.5f, top + (layout.y[i] / Layout.ROW - 0.5f) * row, 1f, row, unit), hint))
         } else SIGNS[page - 1].forEachIndexed { r, signs ->
             signs.forEachIndexed { c, s -> add(Key(Kind.SIGN, s.toString(), at(c + if (r == 2) 1.5f else 0f, top + r * row, 1f))) }
         }
-        add(Key(Kind.SHIFT, "", at(0f, top + 2 * row, 1.5f)))
-        add(Key(Kind.ERASE, "", at(8.5f, top + 2 * row, 1.5f)))
+        val wide = if (page == 0) layout.startOf(2) * unit / tenth else 1.5f
+        add(Key(Kind.SHIFT, "", at(0f, top + 2 * row, wide)))
+        add(Key(Kind.ERASE, "", at(10 - wide, top + 2 * row, wide)))
         val y = top + 3 * row
         add(Key(Kind.MODE, "", at(0f, y, 1.5f)))
         add(Key(Kind.SIGN, ",", at(1.5f, y, 1f)))
@@ -194,7 +200,7 @@ class KeyboardView(
         when (key?.kind) {
             Kind.LETTER, Kind.SIGN, Kind.SPACE -> postDelayed(f.timer, HOLD)
             Kind.SHIFT -> pressShift()
-            Kind.ERASE -> { host.edit { typist.erase() }; erasingSince = SystemClock.uptimeMillis(); postDelayed(erasing, HOLD) }
+            Kind.ERASE -> { host.edit { typist.erase() }; erasingSince = SystemClock.uptimeMillis(); postDelayed(erasing, HOLD_ERASE) }
             Kind.MODE -> { page = if (page == 0) 1 else 0; lay() }
             null -> postDelayed(f.timer, HOLD)
             else -> {}
@@ -207,7 +213,7 @@ class KeyboardView(
         when {
             open != null && open.finger === f -> open.move(f.xs.last())
             f.key?.kind == Kind.SPACE -> {
-                val slid = (f.xs.last() - f.xs[0]) / unit
+                val slid = (f.xs.last() - f.xs[0]) / tenth
                 if (!f.sliding && abs(slid) > 0.7f) { f.sliding = true; removeCallbacks(f.timer) }
                 val steps = (slid / 0.45f).toInt()
                 if (f.sliding && steps != f.steps) { host.moveCursor(steps - f.steps); f.steps = steps }
@@ -224,13 +230,24 @@ class KeyboardView(
             key == null -> { fingers.values.remove(f); host.openSettings() }
             key.kind == Kind.SPACE -> { fingers.values.remove(f); host.pickKeyboard() }
             else -> {
-                val offered = if (key.label == "0" && pad == Pad.PHONE) "+" else MORE[key.label[0]] ?: return
+                val offered = offered(key).ifEmpty { return }
                 more = More(f, key, offered)
                 if (settings.vibrate) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
             }
         }
         invalidate()
     }
+
+    /** The marked letters of the languages in use go first, then the number, then other languages' ones. */
+    private fun offered(key: Key): String {
+        if (pad != null) return if (key.label == "0" && pad == Pad.PHONE) "+" else ""
+        val usual = MORE[key.label[0]] ?: ""
+        if (key.kind != Kind.LETTER) return usual
+        val own = typist.engine?.accents?.get(key.label[0]) ?: usual.take(1)
+        return (own + digit(key.label[0]) + usual).filter { !layout.has(it) }.toList().distinct().joinToString("").take(9)
+    }
+    /** The row at the top gives the numbers, whatever its letters are. */
+    private fun digit(c: Char) = layout.rows[0].indexOf(c).let { if (it in 0..9) "1234567890".substring(it, it + 1) else "" }
 
     private fun lift(f: Finger) {
         removeCallbacks(f.timer)
@@ -290,16 +307,16 @@ class KeyboardView(
     private val erasing = object : Runnable {
         override fun run() {
             val held = SystemClock.uptimeMillis() - erasingSince
-            val words = held > 1900
+            val words = held > 1000
             host.edit { if (words) typist.eraseWord() else typist.eraseLetter() }
             refresh()
-            postDelayed(this, if (words) max(80, 200 - (held - 1900) * 6 / 100) else max(35, 120 - held * 55 / 1000))
+            postDelayed(this, if (words) max(60, 130 - (held - 1000) * 5 / 100) else max(25, 70 - held * 60 / 1000))
         }
     }
     private fun stopErasing() {
         if (erasingSince == 0L) return
         removeCallbacks(erasing)
-        val long = SystemClock.uptimeMillis() - erasingSince > HOLD
+        val long = SystemClock.uptimeMillis() - erasingSince > HOLD_ERASE
         erasingSince = 0
         if (long) host.edit { typist.reopen() }
     }
@@ -307,6 +324,7 @@ class KeyboardView(
     /** The letters a held key offers, over it. The finger slides to one and lets go. */
     private inner class More(val finger: Finger, val key: Key, offered: String) {
         // On the right they open to the left, so that the first one is always over the key.
+        val unit = tenth
         val flip = key.box.left + offered.length * unit > width
         val shown = if (flip) offered.reversed() else offered
         val left = if (flip) max(0f, key.box.right - shown.length * unit) else key.box.left
@@ -338,10 +356,10 @@ class KeyboardView(
             text(c, shown(k), box.centerX(), box.centerY(), 28f, colors.ink)
         }
         more?.let { m ->
-            box.set(m.left, m.top, m.left + m.shown.length * unit, m.top + 52 * dp)
+            box.set(m.left, m.top, m.left + m.shown.length * m.unit, m.top + 52 * dp)
             round(c, colors.key, true)
             m.shown.forEachIndexed { i, s ->
-                box.set(m.left + i * unit, m.top, m.left + (i + 1) * unit, m.top + 52 * dp)
+                box.set(m.left + i * m.unit, m.top, m.left + (i + 1) * m.unit, m.top + 52 * dp)
                 if (i == m.on) round(c, colors.accent, false)
                 text(c, s.toString().let { if (typist.shift != Shift.OFF && m.key.kind == Kind.LETTER && s !in "ªºß") it.uppercase() else it }, box.centerX(), box.centerY(), 23f, if (i == m.on) colors.onAccent else colors.ink)
             }
@@ -360,7 +378,9 @@ class KeyboardView(
             ink.typeface = Typeface.DEFAULT
             if (i > 0) { fill.color = colors.side; c.drawRect(w * i, bar * 0.28f, w * i + dp, bar * 0.72f, fill) }
         }
-        if (offer.words.isEmpty() && !typist.rules.learn && settings.learning) text(c, context.getString(R.string.not_learning), width / 2f, bar / 2, 13f, colors.soft)
+        // An empty bar says why.
+        val why = if (silence != 0) silence else if (typist.engine == null && pad == null) R.string.quiet_loading else 0
+        if (offer.words.isEmpty() && why != 0) text(c, context.getString(why), width / 2f, bar / 2, 13f, colors.soft)
     }
 
     private fun drawKey(c: Canvas, k: Key) {
@@ -379,7 +399,7 @@ class KeyboardView(
             Kind.ERASE -> icon(c, R.drawable.erase, x, y, color)
             Kind.MODE -> text(c, if (page > 0) "abc" else "123", x, y, 16f, color)
             Kind.EMOJI -> icon(c, R.drawable.emoji, x, y, color)
-            Kind.SPACE -> text(c, if (settings.english) "english · español" else "español · english", x, y, 13f, if (pressed) color else colors.soft)
+            Kind.SPACE -> text(c, spaceBar, x, y, 13f, if (pressed) color else colors.soft)
             Kind.ENTER -> icon(c, enterIcon, x, y, color)
         }
         if (k.hint.isNotEmpty() && !pressed) text(c, k.hint, k.box.right - gap - 8 * dp, k.box.top + gap + 9 * dp, 10.5f, colors.soft)
@@ -408,16 +428,16 @@ class KeyboardView(
         d.draw(c)
     }
 
-    private companion object {
-        const val HOLD = 400L
-        val SIGNS = listOf(
+    companion object {
+        const val HOLD_ERASE = 280L
+        private const val HOLD = 400L
+        private val SIGNS = listOf(
             listOf("1234567890", "@#$%&-+()/", "¿?¡!\"':"),
             listOf("~`|^°€£¥¢©", "_=[]{}<>\\…", ";*«»•–—"),
         )
-        /** Held down, a key offers these. The first one is taken by just letting go. */
-        val MORE = mapOf(
-            'q' to "1", 'w' to "2", 'e' to "é3èëê", 'r' to "4", 't' to "5", 'y' to "6", 'u' to "úü7ùû", 'i' to "í8ìïî",
-            'o' to "ó9òöôõº", 'p' to "0", 'a' to "áàäâãª", 's' to "ß", 'c' to "ç", 'n' to "ñ", '.' to "?!¿¡:;", ',' to ";",
+        /** Held down, a key offers these, after the ones its languages use. The first one is taken by just letting go. */
+        private val MORE = mapOf(
+            'e' to "éèëê", 'u' to "úüùû", 'i' to "íìïî", 'o' to "óòöôõº", 'a' to "áàäâãª", 's' to "ß", 'c' to "ç", 'n' to "ñ", '.' to "?!¿¡:;", ',' to ";",
             '"' to "“”«»", '\'' to "’‘", '-' to "–—•", '$' to "€£¥¢", '/' to "\\|", '(' to "[{<", ')' to "]}>",
         )
     }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ./dev test | apk | install | device [FOLDER] | build | web | phone | data | eval [taps-es|taps-en|swipes|swipes-dev|swipes-es|train ...]
+# ./dev test | apk | install | device [FOLDER] | build | web | phone | data [es|en|de|pt|swipes ...] | eval [taps-es|taps-en|swipes|swipes-dev|swipes-es|taps:de:de+es+en|train ...]
 set -euo pipefail
 cd "$(dirname "$0")"
 [ -d .tools/jdk ] && export JAVA_HOME="$PWD/.tools/jdk"
@@ -18,8 +18,13 @@ case "${1:-}" in
   device) # uses the keyboard on a running emulator, with simulated fingers; the pictures go to the folder
     gradle :android:assembleRelease :device-test:assembleDebug
     ime=io.github.rskinnear.sigilo/sigilo.keyboard.SigiloService
+    adb -e shell ime reset >/dev/null # erasing its data while it is the chosen one leaves the phone with no keyboard
     adb -e install -r "$apk" >/dev/null; adb -e install -r device-test/build/outputs/apk/debug/device-test-debug.apk >/dev/null
     adb -e shell pm clear io.github.rskinnear.sigilo >/dev/null
+    # A language, a plain list of words, and a text that is neither.
+    adb -e shell 'rm -f /sdcard/Download/{de.sigilo,it_500.txt,license.txt}'
+    adb -e push languages/de.sigilo /sdcard/Download/ >/dev/null; adb -e push LICENSE /sdcard/Download/license.txt >/dev/null
+    head -500 dictionaries/en.words.txt | cut -d' ' -f1 | adb -e shell 'cat > /sdcard/Download/it_500.txt'
     adb -e shell "ime enable $ime && ime set $ime && settings put secure show_ime_with_hard_keyboard 1" >/dev/null
     adb -e logcat -c
     result=$(adb -e shell am instrument -w sigilo.devicetest/.Fingers); echo "$result"
@@ -30,7 +35,7 @@ case "${1:-}" in
   web) python3 -m http.server --directory web/dist --bind "${2:-127.0.0.1}" 5180 ;;
   phone) # with `./dev web` running and the phone on USB: opens the demo on it
     adb reverse tcp:5180 tcp:5180 >/dev/null && adb shell am start -a android.intent.action.VIEW -d http://127.0.0.1:5180/ ;;
-  data) tools/get_data.sh && python3 -I tools/build_data.py ;;
+  data) shift; tools/get_data.sh && python3 -I tools/build_data.py "$@" ;;
   eval)
     shift; gradle :engine:compileKotlinJvm
     cp="engine/build/classes/kotlin/jvm/main:$(find "${GRADLE_USER_HOME:-$HOME/.gradle}" -path '*/files-2.1/*' -name 'kotlin-stdlib-2.4.21.jar' | head -1)"

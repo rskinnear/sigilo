@@ -1,0 +1,2 @@
+<!-- From here on the page goes under the phone's own bars, so their icons have to stand out on it. -->
+<resources><style name="App" parent="android:Theme.DeviceDefault.DayNight"><item name="android:windowActionBar">false</item><item name="android:windowNoTitle">true</item><item name="android:colorAccent">@color/accent</item><item name="android:windowLightStatusBar">@bool/light</item><item name="android:windowLightNavigationBar">@bool/light</item></style></resources>

@@ -14,7 +14,7 @@ class Context(private val lexicon: Lexicon, private val personal: Personal, befo
     fun cost(id: Int): Float {
         val l = lexicon.language[id]
         val base = if (l == Lexicon.PERSONAL) if (personal.knows(lexicon.text[id])) lexicon.cost[id] else FORGOTTEN
-        else languageCost[l] + lexicon.languages[l].costAfter(previous, lexicon.inLanguage[id])
+        else languageCost[l] + lexicon.languages[l].costAfter(previous, lexicon.inLanguage(id))
         return personal.blend(base, previous, lexicon.text[id])
     }
 
@@ -42,6 +42,9 @@ class Context(private val lexicon: Lexicon, private val personal: Personal, befo
             l.likelyAfter(previous, 12).forEach { w -> lexicon.idsOf(l.words[w]).let(ids::addAll) }
         }
         personal.likelyAfter(previous).forEach { ids.addAll(lexicon.idsOf(it)) }
+        // Nothing is known to follow "parce" or "jajaja": then what starts sentences, and if not, what is most common.
+        if (ids.size < limit) lexicon.languages.forEach { l -> l.likelyAfter(null, 12).forEach { ids.addAll(lexicon.idsOf(l.words[it])) } }
+        if (ids.size < limit) lexicon.languages.forEach { l -> for (w in 0 until min(12, l.words.size)) ids.addAll(lexicon.idsOf(l.words[w])) }
         return best(ids.map { Candidate(lexicon.text[it], cost(it)) }, limit)
     }
 

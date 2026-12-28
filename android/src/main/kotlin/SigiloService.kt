@@ -27,19 +27,26 @@ class SigiloService : InputMethodService(), KeyboardView.Host {
         super.onCreate()
         settings = Settings(this)
         prepare()
+        // The settings have a field to try the keyboard, so they can change while it is open.
+        settings.watch { if (isInputViewShown) currentInputEditorInfo?.let { if (renew(it)) keyboard?.start(padOf(it), it) } }
     }
 
     /** With the settings as they are now. */
     private fun prepare() {
         look = settings.look
         typist = Typist(InputField({ currentInputConnection }, ::sendDownUpKeyEvents), settings.layout)
-        val mine = typist
-        Brain.load(this) { mine.engine = it; if (mine === typist) keyboard?.refresh() }
+        wake()
+    }
+
+    /** Gives the typist the dictionaries: at once if they are read, or when they are. */
+    private fun wake() = Brain.load(this) {
+        if (typist.engine !== it && it.layout.rows == typist.layout.rows) { typist.engine = it; keyboard?.refresh() }
     }
 
     /** Puts the settings to work if they changed. */
     private fun renew(info: EditorInfo): Boolean {
         if (look == settings.look) return false
+        edit { typist.leave() }
         prepare()
         typist.start(rulesOf(info))
         if (keyboard != null) setInputView(onCreateInputView())
@@ -61,7 +68,12 @@ class SigiloService : InputMethodService(), KeyboardView.Host {
             setOnApplyWindowInsetsListener { v, insets ->
                 @Suppress("DEPRECATION")
                 val bottom = if (Build.VERSION.SDK_INT >= 30) insets.getInsets(WindowInsets.Type.navigationBars()).bottom else insets.systemWindowInsetBottom
-                v.setPadding(0, 0, 0, bottom)
+                if (v.paddingBottom != bottom) {
+                    v.setPadding(0, 0, 0, bottom)
+                    // This can come halfway through measuring the window, which then keeps its old height: after a
+                    // restart, the lock screen has no buttons and the next screen does.
+                    v.post(v::requestLayout)
+                }
                 insets
             }
             // A view put in later, after changing the settings, isn't told about them unless it asks.
@@ -89,7 +101,7 @@ class SigiloService : InputMethodService(), KeyboardView.Host {
     override fun onStartInput(info: EditorInfo, restarting: Boolean) {
         super.onStartInput(info, restarting)
         if (!renew(info)) typist.start(rulesOf(info))
-        Brain.load(this) { }
+        wake()
     }
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
@@ -101,13 +113,19 @@ class SigiloService : InputMethodService(), KeyboardView.Host {
 
     override fun onFinishInput() {
         super.onFinishInput()
+        save()
+    }
+
+    private fun save() {
         Brain.save(this)
+        settings.count(typist.tally)
+        typist.tally = Typist.Tally()
     }
 
     override fun onWindowHidden() {
         super.onWindowHidden()
         keyboard?.letGo()
-        Brain.save(this)
+        save()
     }
 
     override fun onUpdateSelection(oldStart: Int, oldEnd: Int, start: Int, end: Int, composingStart: Int, composingEnd: Int) {
@@ -186,6 +204,23 @@ class SigiloService : InputMethodService(), KeyboardView.Host {
             InputType.TYPE_CLASS_PHONE -> Pad.PHONE
             InputType.TYPE_CLASS_DATETIME -> Pad.DATE
             else -> null
+        }
+
+        /** Why there is nothing to suggest in a field, or 0 if there should be. */
+        fun silenceOf(info: EditorInfo): Int {
+            val type = info.inputType
+            val variation = type and InputType.TYPE_MASK_VARIATION
+            return when (type and InputType.TYPE_MASK_CLASS) {
+                InputType.TYPE_CLASS_TEXT -> when {
+                    variation == InputType.TYPE_TEXT_VARIATION_PASSWORD || variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
+                        variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD -> R.string.quiet_password
+                    type and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS != 0 -> R.string.quiet_app
+                    else -> 0
+                }
+                InputType.TYPE_CLASS_NUMBER -> if (variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD) R.string.quiet_password else 0
+                InputType.TYPE_NULL -> R.string.quiet_app
+                else -> 0
+            }
         }
 
         /** What each kind of field allows. Anything that isn't plainly text is treated as a secret. */

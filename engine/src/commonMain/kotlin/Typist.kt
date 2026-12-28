@@ -57,7 +57,7 @@ class Typist(private val field: Field, val layout: Layout) {
     private class Tap(val x: Float, val y: Float, val up: Shift, val char: Char?, val byHand: Boolean)
     private class Read(val typed: String, val correction: String?, val candidates: List<String>)
     private class Written(
-        val word: String, val before: String?, val learnAs: String, val up: Shift, val swiped: Boolean,
+        val word: String, val before: String?, var learnAs: String, val up: Shift, val swiped: Boolean,
         /** What it could have been, and what was typed if it was changed. */
         val options: List<String>, val typed: String?, val lead: String,
     )
@@ -180,7 +180,8 @@ class Typist(private val field: Field, val layout: Layout) {
 
     private fun put(w: Written) {
         field.commit(w.lead + w.word)
-        if (rules.learn && !attached) engine?.learn(w.before, w.learnAs)
+        if (attached) w.learnAs = "" // part of an address or a name: not a word to learn, and not one to unlearn either
+        if (rules.learn) { engine?.learn(w.before, w.learnAs); count(w, 1) }
         last = w
         written.add(w)
         if (written.size > 40) written.removeAt(0)
@@ -266,7 +267,17 @@ class Typist(private val field: Field, val layout: Layout) {
 
     private fun takeBack(w: Written) {
         written.remove(w)
-        if (rules.learn) engine?.personal?.unlearn(w.before, w.learnAs)
+        if (rules.learn) { engine?.personal?.unlearn(w.before, w.learnAs); count(w, -1) }
+    }
+
+    /** How many words were written, and how many of them corrected. Only that: not which ones. */
+    class Tally(var words: Int = 0, var corrected: Int = 0)
+    var tally = Tally()
+
+    private fun count(w: Written, by: Int) {
+        if (w.learnAs.isEmpty()) return
+        tally.words += by
+        if (w.typed != null) tally.corrected += by
     }
 
     /** Unlearns the words that are no longer in the text. */

@@ -160,6 +160,16 @@ class TypistTest {
         assertEquals("Hola mundo", h.text)
         assertTrue(h.personal.known().isEmpty())
     }
+    @Test fun countsWordsAndNotWhichOnes() {
+        fun tally(h: Hand) = h.typist.tally.let { it.words to it.corrected }
+        assertEquals(2 to 2, tally(hand().type("hols mumdo ")))
+        assertEquals(1 to 0, tally(hand().type("hols ⌫"))) // it gave back what was typed
+        assertEquals(1 to 0, tally(hand().swipe("hola")))
+        assertEquals(0 to 0, tally(hand().swipe("hola").type("⌫")))
+        assertEquals(0 to 0, tally(hand("casa ", lower).type("⌫ "))) // it was already there
+        assertEquals(0 to 0, tally(hand("", Rules.SECRET).type("hola mundo ")))
+        assertEquals(0 to 0, tally(hand("", Rules(learn = false)).type("hola mundo ")))
+    }
     @Test fun writesBeforeTheDictionariesAreRead() {
         val h = hand()
         h.typist.engine = null

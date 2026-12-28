@@ -46,7 +46,8 @@ class SwipeDecoder(private val lexicon: Lexicon) {
         val firsts = (0 until layout.size).filter { toKey[it][0] < sq(REACH) }
         val lasts = (0 until layout.size).filter { toKey[it][POINTS - 1] < sq(REACH) }
         val out = ArrayList<Scored>()
-        for (a in firsts) for (b in lasts) for (id in lexicon.startingAndEnding(a, b)) {
+        for (a in firsts) for (b in lasts) for (i in 0 until lexicon.startingAndEnding(a, b).size) {
+            val id = lexicon.startingAndEnding(a, b)[i]
             val keys = lexicon.keys[id]
             val ideal = pathLength(keys)
             if (abs(ideal - length) > 1.6f + 0.45f * max(ideal, length)) continue

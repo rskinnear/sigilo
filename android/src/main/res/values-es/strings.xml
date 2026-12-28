@@ -7,7 +7,6 @@
     <string name="try_here">Probarlo aquí</string>
     <string name="writing">Escritura</string>
     <string name="main_language">Idioma principal</string>
-    <string name="main_language_note">Entiende los dos a la vez. Este decide las letras y qué idioma gana en un empate.</string>
     <string name="number_row">Fila de números</string>
     <string name="vibrate">Vibrar con cada tecla</string>
     <string name="height">Altura de las teclas</string>
@@ -29,6 +28,25 @@
     <string name="about_text">Sigilo %s. Software libre bajo GPL 3.0, sin garantía.</string>
     <string name="see_permissions">Ver sus permisos</string>
     <string name="see_source">Código y créditos</string>
-    <string name="not_learning">Aquí no se aprende nada</string>
     <string name="key_erase">Borrar</string>
+    <string name="quiet_loading">Leyendo los diccionarios…</string>
+    <string name="quiet_password">Contraseña: no se sugiere ni se aprende nada</string>
+    <string name="quiet_app">Esta app pidió no mostrar sugerencias</string>
+    <string name="languages_title">Idiomas</string>
+    <string name="languages_note">Entiende hasta tres a la vez. El principal decide las teclas y gana en un empate.</string>
+    <string name="language_add">Agregar un idioma desde un archivo</string>
+    <string name="language_get">Conseguir más idiomas</string>
+    <string name="language_reading">Leyendo el archivo…</string>
+    <string name="language_added">Agregado: %s</string>
+    <string name="language_bad">Sigilo no encuentra un idioma en ese archivo.</string>
+    <string name="language_letters">Ese idioma usa letras para las que Sigilo todavía no tiene teclas.</string>
+    <string name="language_many">Hasta tres a la vez. Primero hay que apagar otro.</string>
+    <string name="language_remove">Quitar %s</string>
+    <string name="count_title">Lo que se quedó aquí</string>
+    <string name="count_none">Todavía no hay nada escrito.</string>
+    <string name="count_words">%1$s palabras escritas desde el %2$s\n%3$s correcciones\n0 enviadas por Sigilo: no tiene cómo</string>
+    <string name="count_note">Solo guarda los totales. No cuenta contraseñas ni ventanas privadas.</string>
+    <string name="count_reset">Volver a cero</string>
+    <string name="remove">Quitar</string>
+    <string name="language_page">https://github.com/rskinnear/sigilo/blob/main/docs/languages.es.md</string>
 </resources>

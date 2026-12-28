@@ -164,12 +164,12 @@ function holdErase() {
   const began = performance.now();
   const step = () => {
     const held = performance.now() - began;
-    const words = held > 1900;
+    const words = held > 1000;
     if (words) eraseWord(); else eraseLetter();
     draw();
-    erasing = text || taps.length ? setTimeout(step, words ? Math.max(80, 200 - (held - 1900) * 0.06) : Math.max(35, 120 - held * 0.055)) : 0;
+    erasing = text || taps.length ? setTimeout(step, words ? Math.max(60, 130 - (held - 1000) * 0.05) : Math.max(25, 70 - held * 0.06)) : 0;
   };
-  erasing = setTimeout(step, 400);
+  erasing = setTimeout(step, 280);
 }
 function stopErase() {
   if (!erasing) return;

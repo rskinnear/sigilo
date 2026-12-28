@@ -5,7 +5,7 @@ version 3 or later. See [LICENSE](LICENSE). It comes with no warranty.
 
 ## Dictionaries
 
-The files in [dictionaries](dictionaries) are built by [tools/build_data.py](tools/build_data.py) from the works below.
+The files in [dictionaries](dictionaries) and [languages](languages) are built by [tools/build_data.py](tools/build_data.py) from the works below.
 They hold words with their frequency and counts of which word follows which; no sentence is copied into them.
 They are distributed under GPL 3 or later, which their sources allow.
 
@@ -14,6 +14,8 @@ They are distributed under GPL 3 or later, which their sources allow.
 | [FrequencyWords](https://github.com/hermitdave/FrequencyWords), by Hermit Dave, from [OpenSubtitles 2018](https://opus.nlpl.eu/OpenSubtitles-v2018.php) | How often each word is used | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), which [can be adapted under GPL 3](https://creativecommons.org/share-your-work/licensing-considerations/compatible-licenses/) |
 | [Tatoeba](https://tatoeba.org), by its contributors | Which word follows which | [CC BY 2.0 FR](https://creativecommons.org/licenses/by/2.0/fr/) |
 | [RLA-ES](https://github.com/sbosio/rla-es), by Santiago Bosio and contributors: Colombia and Argentina | Spanish spelling | GPL 3 or later, LGPL 3 or later, or MPL 1.1 or later; used here under GPL 3 |
+| [igerman98](https://www.j3e.de/ispell/igerman98/), by Bjoern Jacke, with frami, by Franz Michael Baumann | German spelling | GPL 2 or GPL 3; used here under GPL 3 |
+| [VERO](https://github.com/LibreOffice/dictionaries/tree/master/pt_BR), by Raimundo Santos Moura and contributors | Portuguese spelling | LGPL 3 or MPL; used here under LGPL 3, which GPL 3 includes |
 | [SCOWL](http://wordlist.aspell.net), Copyright 2000-2011 by Kevin Atkinson, through Hunspell's `en_US` | English spelling | Permissive, notice below |
 
 > Permission to use, copy, modify, distribute and sell these word lists, the associated scripts, the output created

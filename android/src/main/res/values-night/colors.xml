@@ -1,1 +1,1 @@
-<resources><color name="accent">#7cc9b3</color></resources>
+<resources><color name="accent">#7cc9b3</color><bool name="light">false</bool></resources>

@@ -1,19 +1,44 @@
 package sigilo.engine
 
 /** Where the letters are. The unit is the width of a key, on both axes, so distances are real ones. */
-class Layout(val name: String, val letters: String, val x: FloatArray, val y: FloatArray) {
-    private val byChar = HashMap<Char, Int>().also { m -> letters.forEachIndexed { i, c -> m[c] = i } }
+class Layout private constructor(val rows: List<String>) {
+    val letters: String = rows.joinToString("")
+    val x = FloatArray(letters.length)
+    val y = FloatArray(letters.length)
+    /** Keys in the widest row. */
+    val columns = rows.maxOf { it.length }
     val size get() = letters.length
+    private val byChar = ByteArray(TABLE) { -1 }
+    private val others = HashMap<Char, Byte>()
+
+    init {
+        var i = 0
+        rows.forEachIndexed { r, keys -> for (c in keys.indices) { x[i] = startOf(r) + c + 0.5f; y[i] = (r + 0.5f) * ROW; i++ } }
+        letters.forEachIndexed { k, c -> if (c.code < TABLE) byChar[c.code] = k.toByte() else others[c] = k.toByte() }
+        for (c in 0 until TABLE) if (byChar[c] < 0) plain(c.toChar()).code.let { if (it < TABLE && letters.indexOf(it.toChar()) >= 0) byChar[c] = letters.indexOf(it.toChar()).toByte() }
+    }
+
+    /** Every row is centred. */
+    fun startOf(row: Int) = (columns - rows[row].length) / 2f
+
+    fun has(c: Char) = letters.indexOf(c) >= 0
+
+    private fun keyOf(c: Char): Byte = if (c.code < TABLE) byChar[c.code] else others[c] ?: -1
 
     /** The keys that write a word: "está" is e-s-t-a, and what has no key is left out ("don't" is d-o-n-t). */
     fun keysOf(word: String): ByteArray {
-        val out = ArrayList<Byte>(word.length)
-        for (raw in word.lowercase()) {
-            val key = byChar[raw] ?: byChar[plain(raw)] ?: continue
-            out.add(key.toByte())
+        val out = ByteArray(word.length)
+        var n = 0
+        for (c in word) {
+            var k = keyOf(c)
+            if (k < 0) k = keyOf(c.lowercaseChar())
+            if (k >= 0) out[n++] = k
         }
-        return out.toByteArray()
+        return if (n == out.size) out else out.copyOf(n)
     }
+
+    /** How much of a language these keys can write, from 0 to 1. */
+    fun reach(language: Language): Float = language.words.count { keysOf(it).size * 2 > it.length }.toFloat() / language.words.size
 
     fun nearest(px: Float, py: Float): Int {
         var best = 0
@@ -28,34 +53,38 @@ class Layout(val name: String, val letters: String, val x: FloatArray, val y: Fl
     companion object {
         /** Height of a row, in key widths: what phones usually have. */
         const val ROW = 1.35f
+        private const val TABLE = 0x180 // the Latin letters of Europe
 
-        val SPANISH = rows("es", "qwertyuiop" to 0f, "asdfghjklñ" to 0f, "zxcvbnm" to 1.5f)
-        val ENGLISH = rows("en", "qwertyuiop" to 0f, "asdfghjkl" to 0.5f, "zxcvbnm" to 1.5f)
+        private val MARKED = listOf(
+            "a" to "àáâãäåāăąæ", "c" to "çćĉċč", "d" to "ďđð", "e" to "èéêëēĕėęě", "g" to "ĝğġģ", "h" to "ĥħ", "i" to "ìíîïĩīĭįı", "j" to "ĵ",
+            "k" to "ķ", "l" to "ĺļľŀł", "n" to "ñńņňŋ", "o" to "òóôõöøōŏőœ", "r" to "ŕŗř", "s" to "śŝşšß", "t" to "ţťŧþ", "u" to "ùúûüũūŭůűų",
+            "w" to "ŵ", "y" to "ýÿŷ", "z" to "źżž",
+        )
+        private val PLAIN = CharArray(TABLE) { it.toChar() }.also { t -> for ((plain, marked) in MARKED) for (c in marked) t[c.code] = plain[0] }
 
-        val GERMAN = rows("de", "qwertzuiop" to 0f, "asdfghjkl" to 0.5f, "yxcvbnm" to 1.5f)
+        val SPANISH = of("qwertyuiop asdfghjklñ zxcvbnm")
+        val ENGLISH = of("qwertyuiop asdfghjkl zxcvbnm")
 
-        fun rows(name: String, vararg rows: Pair<String, Float>): Layout {
-            val letters = rows.joinToString("") { it.first }
-            val x = FloatArray(letters.length)
-            val y = FloatArray(letters.length)
-            var i = 0
-            rows.forEachIndexed { r, (keys, offset) ->
-                for (c in keys.indices) { x[i] = offset + c + 0.5f; y[i] = (r + 0.5f) * ROW; i++ }
-            }
-            return Layout(name, letters, x, y)
+        /** From its three rows, separated by spaces. The last one leaves room for shift and erase at its sides. */
+        fun of(rows: String): Layout {
+            val r = rows.split(' ')
+            val letters = r.joinToString("")
+            require(r.size == 3 && r.all { it.isNotEmpty() } && letters.all { it.isLetter() && it == it.lowercaseChar() } && letters.toSet().size == letters.length) { "not three rows of letters" }
+            val columns = r.maxOf { it.length }
+            require(columns in 8..12 && r[2].length <= columns - 2) { "too many keys, or too few" }
+            return Layout(r)
         }
 
-        fun plain(c: Char): Char = when (c) {
-            'á', 'à', 'â', 'ã', 'ä' -> 'a'
-            'é', 'è', 'ê', 'ë' -> 'e'
-            'í', 'ì', 'î', 'ï' -> 'i'
-            'ó', 'ò', 'ô', 'õ', 'ö' -> 'o'
-            'ú', 'ù', 'û', 'ü' -> 'u'
-            'ñ' -> 'n'
-            'ç' -> 'c'
-            'ß' -> 's'
-            else -> c
+        /** The keys people expect for a language, when a file doesn't say. */
+        fun usual(code: String): String = when (code) {
+            "es", "gl", "eu", "ast" -> "qwertyuiop asdfghjklñ zxcvbnm"
+            "de" -> "qwertzuiopü asdfghjklöä yxcvbnm"
+            "cs", "sk", "sl", "hr", "bs", "hu" -> "qwertzuiop asdfghjkl yxcvbnm"
+            "fr" -> "azertyuiop qsdfghjklm wxcvbn"
+            else -> "qwertyuiop asdfghjkl zxcvbnm"
         }
+
+        fun plain(c: Char): Char = if (c.code < TABLE) PLAIN[c.code] else when (c) { 'ș' -> 's'; 'ț' -> 't'; else -> c }
     }
 }
 

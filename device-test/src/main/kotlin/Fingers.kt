@@ -1,16 +1,19 @@
 package sigilo.devicetest
 
+import android.accessibilityservice.AccessibilityService
 import android.app.Activity
 import android.app.Instrumentation
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
+import android.graphics.Rect
 import android.os.Bundle
 import android.os.SystemClock
 import android.text.InputType
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.WindowInsets
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
@@ -62,6 +65,7 @@ class Fingers : Instrumentation() {
 
     private fun run() {
         app = startActivitySync(Intent(targetContext, Fields::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as Fields
+        app.getExternalFilesDir(null)?.listFiles()?.forEach { it.delete() } // the pictures of another time
         // The first time it has to read its dictionaries.
         check("the dictionaries are read", waitFor(20000) { open(lower); type("hols "); text() == "hola " }, true)
 
@@ -93,6 +97,10 @@ class Fingers : Instrumentation() {
         open(lower, EditorInfo.IME_ACTION_SEARCH); type("casa"); at(9.2f, 3.5f); SystemClock.sleep(200)
         check("the search key", "${text()} ${app.action}", "casa ${EditorInfo.IME_ACTION_SEARCH}")
 
+        open(lower); type("parce "); at(5f, -0.4f); SystemClock.sleep(150); check("the bar offers something after any word", text().length > 6, true)
+        open(secret); type("ab"); at(5f, -0.4f); SystemClock.sleep(150); check("the bar offers nothing in a password", text(), "ab")
+        open(lower or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS); picture("quiet")
+
         open(sentences); val times = ArrayList<Long>()
         for (c in "manana vamos a hacer mercado ") times.add(timed { if (c == ' ') at(5.5f, 3.5f, 20, 0) else letter(c, 20, 0) })
         SystemClock.sleep(200); check("a sentence", text(), "Mañana vamos a hacer mercado ")
@@ -102,6 +110,66 @@ class Fingers : Instrumentation() {
         runOnMainSync { app.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
         SystemClock.sleep(2500); row = 42f
         open(sentences); type("hols "); swipe("mundo"); picture("landscape"); check("lying down", text(), "Hola mundo")
+        runOnMainSync { app.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
+        SystemClock.sleep(2500); row = 54f
+
+        languages()
+    }
+
+    /** Adds German from a file with the phone's own file window, makes it the main one, writes, and takes it away. */
+    private fun languages() {
+        settings()
+        check("counts the words", waitFor(3000) { find("words written since")?.text?.matches(Regex("(?s)[1-9].* words written since .*")) == true }, true)
+        find("words written since")?.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.id); picture("totals")
+        check("adds a language", pick("de.sigilo") { find("Deutsch") != null }, true)
+        check("and one from a plain list", pick("it_500.txt") { find("Italiano") != null }, true)
+        press("Remove Italiano"); press("Remove", exact = true)
+        pick("license.txt") { find("Add a language from a file") != null }; SystemClock.sleep(1500)
+        check("not one from any text", nodes().count { it.contentDescription?.startsWith("Remove ") == true }, 1)
+        press("Deutsch", among = "android.widget.RadioButton"); SystemClock.sleep(1500); picture("languages")
+        back()
+        check("reads the new language", waitFor(15000) { open(sentences); german("schöbe "); text() == "Schöne " }, true)
+        german("grüse "); check("corrects in the new language", text(), "Schöne Grüße "); picture("german")
+        open(lower); at(5.5f * 10 / 11, 0.5f, 600); check("the numbers stay in their place", text(), "6")
+        settings(); press("Remove Deutsch"); SystemClock.sleep(500); press("Remove", exact = true); SystemClock.sleep(1500)
+        check("takes it away", find("Deutsch") == null, true)
+        back()
+        check("and goes on in the others", waitFor(15000) { open(sentences); type("hols mumdo "); text() == "Hola mundo " }, true)
+    }
+
+    // Another app's screen, read as a screen reader does
+
+    /** Chooses a file in the phone's own window, which takes a moment to listen to fingers after showing its files. */
+    private fun pick(file: String, done: () -> Boolean): Boolean {
+        press("Add a language from a file")
+        return waitFor(20000) { find(file, exact = true)?.let { n -> Rect().also(n::getBoundsInScreen).let { touch(it.exactCenterX(), it.exactCenterY(), 60, 1500) } }; done() }
+    }
+    private fun settings() {
+        app.startActivity(Intent().setClassName("io.github.rskinnear.sigilo", "sigilo.keyboard.SettingsActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        waitFor(8000) { find("Add a language from a file") != null }
+    }
+    private fun back() {
+        uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+        waitFor(6000) { app.hasWindowFocus() }; SystemClock.sleep(300)
+    }
+    private fun nodes(of: AccessibilityNodeInfo? = uiAutomation.rootInActiveWindow): Sequence<AccessibilityNodeInfo> = sequence {
+        if (of != null) { yield(of); for (i in 0 until of.childCount) yieldAll(nodes(of.getChild(i))) }
+    }
+    private fun find(label: String, among: String? = null, exact: Boolean = false) = nodes().firstOrNull { n ->
+        (among == null || n.className == among) && listOf(n.text, n.contentDescription).any { it != null && if (exact) it.toString().equals(label, true) else label in it }
+    }
+    private fun press(label: String, among: String? = null, exact: Boolean = false) {
+        var node = find(label, among, exact) ?: throw IllegalStateException("no «$label» on the screen")
+        while (!node.isClickable) node = node.parent ?: break
+        node.performAction(AccessibilityNodeInfo.ACTION_CLICK); SystemClock.sleep(400)
+    }
+    /** German keys: eleven to a row, and z where y was. */
+    private fun german(keys: String) {
+        val rows = listOf("qwertzuiopü" to 0f, "asdfghjklöä" to 0f, "yxcvbnm" to 2f)
+        for (c in keys) if (c == ' ') at(5.5f, 3.5f) else {
+            val r = rows.indexOfFirst { c in it.first }
+            at((rows[r].second + rows[r].first.indexOf(c) + 0.5f) * 10 / 11, r + 0.5f)
+        }
     }
 
     // Looking
@@ -155,10 +223,11 @@ class Fingers : Instrumentation() {
         }
     }
     private fun letter(c: Char, hold: Long = 25, after: Long = 25) = place(c).let { (u, r) -> at(u, r, hold, after) }
-    private fun at(u: Float, r: Float, hold: Long = 25, after: Long = 25) {
+    private fun at(u: Float, r: Float, hold: Long = 25, after: Long = 25) = touch(x(u), y(r), hold, after)
+    private fun touch(px: Float, py: Float, hold: Long = 25, after: Long = 25) {
         val t = SystemClock.uptimeMillis()
-        send(t, MotionEvent.ACTION_DOWN, listOf(x(u) to y(r))); SystemClock.sleep(hold)
-        send(t, MotionEvent.ACTION_UP, listOf(x(u) to y(r))); SystemClock.sleep(after)
+        send(t, MotionEvent.ACTION_DOWN, listOf(px to py)); SystemClock.sleep(hold)
+        send(t, MotionEvent.ACTION_UP, listOf(px to py)); SystemClock.sleep(after)
     }
     private fun drag(u: Float, r: Float, by: Float) {
         val t = SystemClock.uptimeMillis()

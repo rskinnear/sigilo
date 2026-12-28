@@ -1,88 +1,18 @@
 package sigilo.engine
 
-import kotlin.math.exp
-import kotlin.math.ln
-
-/** A language as the dictionaries folder has it: words with their cost (-ln of how often they appear), and what follows what. */
-class Language(val code: String, wordsFile: String, pairsFile: String) {
-    val words = ArrayList<String>()
-    val cost = ArrayList<Float>()
-    private val pairs = HashMap<Int, Following>()
-    private val index = HashMap<String, Int>()
-
-    private class Following(val total: Float, val next: IntArray, val count: FloatArray)
-
-    init {
-        for (line in wordsFile.lineSequence()) {
-            val cut = line.lastIndexOf(' ')
-            if (cut <= 0) continue
-            index[line.substring(0, cut).lowercase()] = words.size
-            words.add(line.substring(0, cut))
-            cost.add(line.substring(cut + 1).toInt() / 100f)
-        }
-        for (line in pairsFile.lineSequence()) {
-            if (line.isEmpty()) continue
-            val parts = line.split(' ')
-            val n = parts.size - 2
-            val next = IntArray(n)
-            val count = FloatArray(n)
-            for (i in 0 until n) {
-                val p = parts[i + 2]
-                val colon = p.indexOf(':')
-                next[i] = p.substring(0, colon).toInt()
-                count[i] = p.substring(colon + 1).toFloat()
-            }
-            val order = next.indices.sortedBy { next[it] }
-            pairs[parts[0].toInt().let { if (it < 0) START else it }] = Following(
-                parts[1].toFloat(), IntArray(n) { next[order[it]] }, FloatArray(n) { count[order[it]] },
-            )
-        }
-    }
-
-    fun indexOf(word: String): Int = index[word.lowercase()] ?: -1
-
-    /** -ln P(word | the word before it). [before] is null where a sentence starts. */
-    fun costAfter(before: String?, word: Int): Float {
-        val unigram = exp(-cost[word])
-        // After a word this language doesn't have, it takes a step to get into it, as rare pairs do within one.
-        val f = pairs[if (before == null) START else indexOf(before)] ?: return cost[word] + STEP
-        var lo = 0
-        var hi = f.next.size - 1
-        var seen = 0f
-        while (lo <= hi) {
-            val mid = (lo + hi) ushr 1
-            if (f.next[mid] == word) { seen = f.count[mid]; break }
-            if (f.next[mid] < word) lo = mid + 1 else hi = mid - 1
-        }
-        return -ln((seen + SMOOTHING * unigram) / (f.total + SMOOTHING))
-    }
-
-    /** The words that most often come next, as word indices. */
-    fun likelyAfter(before: String?, limit: Int): List<Int> {
-        val f = pairs[if (before == null) START else indexOf(before)] ?: return emptyList()
-        return f.next.indices.sortedByDescending { f.count[it] }.take(limit).map { f.next[it] }
-    }
-
-    private companion object {
-        const val START = -2
-        // Both chosen on the development swipes, checking that the tap measurements didn't get worse.
-        const val SMOOTHING = 300f
-        const val STEP = 2f
-    }
-}
-
 /** Every word that can be written on a layout, in all the languages at once, indexed for both decoders. */
 class Lexicon(val layout: Layout, val languages: List<Language>) {
-    val text = ArrayList<String>()
-    val keys = ArrayList<ByteArray>()
+    private val all = languages.sumOf { it.words.size }
+    internal val text = ArrayList<String>(all + 64)
+    internal val keys = ArrayList<ByteArray>(all + 64)
     /** Index in [languages], or [PERSONAL]. */
-    val language = ArrayList<Int>()
-    /** Index of the word in its language. */
-    val inLanguage = ArrayList<Int>()
-    val cost = ArrayList<Float>()
+    internal val language = Ints(all + 64)
+    internal val cost = Floats(all + 64)
 
-    private val known = HashMap<String, ArrayList<Int>>()
-    private val byEnds = Array(layout.size * layout.size) { ArrayList<Int>() }
+    /** Where each language starts: its word w is the word starts[l] + w. */
+    private val starts = IntArray(languages.size)
+    private val personal = HashMap<String, Int>()
+    private val byEnds = Array(layout.size * layout.size) { Ints(8) }
 
     // The trie: a node is an index in these arrays. A node's words hang from it as a linked list.
     internal var child = IntArray(1 shl 18) { -1 }
@@ -90,32 +20,62 @@ class Lexicon(val layout: Layout, val languages: List<Language>) {
     internal var key = ByteArray(1 shl 18)
     internal var firstWord = IntArray(1 shl 18) { -1 }
     internal var bestBelow = IntArray(1 shl 18) { -1 }
-    internal val nextWord = ArrayList<Int>()
+    internal val nextWord = Ints(all + 64)
     private var nodes = 1
 
     init {
-        languages.forEachIndexed { l, lang -> for (w in lang.words.indices) add(lang.words[w], l, w, lang.cost[w]) }
+        languages.forEachIndexed { l, lang ->
+            starts[l] = text.size
+            for (w in lang.words.indices) add(lang.words[w], l, lang.cost[w])
+        }
     }
+
+    val size get() = text.size
+    fun textOf(id: Int) = text[id]
+
+    /** Index of the word in its language. */
+    internal fun inLanguage(id: Int) = id - starts[language[id]]
 
     fun addPersonal(word: String) {
-        if (idsOf(word).isEmpty() && layout.keysOf(word).isNotEmpty()) add(word, PERSONAL, -1, PERSONAL_COST)
+        if (idsOf(word).isEmpty() && layout.keysOf(word).isNotEmpty()) {
+            personal[word.lowercase()] = text.size
+            add(word, PERSONAL, PERSONAL_COST)
+        }
     }
 
-    fun idsOf(word: String): List<Int> = known[word.lowercase()] ?: emptyList()
+    fun idsOf(word: String): List<Int> {
+        val lower = word.lowercase()
+        val out = ArrayList<Int>(2)
+        for (l in languages.indices) {
+            val w = languages[l].indexOf(lower)
+            if (w >= 0 && keys[starts[l] + w].isNotEmpty()) out.add(starts[l] + w)
+        }
+        personal[lower]?.let(out::add)
+        return out
+    }
 
-    fun startingAndEnding(first: Int, last: Int): List<Int> = byEnds[first * layout.size + last]
+    internal fun startingAndEnding(first: Int, last: Int): Ints = byEnds[first * layout.size + last]
 
-    private fun add(word: String, lang: Int, inLang: Int, wordCost: Float) {
+    /** The letters without a key of their own that these languages use, by the key they are on, the most common first. */
+    fun accents(): Map<Char, String> {
+        val seen = HashMap<Char, Float>()
+        for (id in 0 until text.size) for (c in text[id]) if (c > '\u007f' && c.isLetter()) {
+            val l = c.lowercaseChar()
+            if (!layout.has(l) && Layout.plain(l).let { it != l && layout.has(it) }) seen[l] = (seen[l] ?: 0f) + kotlin.math.exp(-cost[id])
+        }
+        return seen.entries.filter { it.value > 1e-5f }.sortedByDescending { it.value }.groupBy({ Layout.plain(it.key) }, { it.key }).mapValues { it.value.joinToString("") }
+    }
+
+    private fun add(word: String, lang: Int, wordCost: Float) {
         val k = layout.keysOf(word)
-        if (k.isEmpty()) return
         val id = text.size
-        text.add(word); keys.add(k); language.add(lang); inLanguage.add(inLang); cost.add(wordCost)
-        known.getOrPut(word.lowercase()) { ArrayList(1) }.add(id)
+        text.add(word); keys.add(k); language.add(lang); cost.add(wordCost); nextWord.add(-1)
+        if (k.isEmpty()) return // a sign or a letter of another alphabet: it can't be written with these keys
         byEnds[k.first() * layout.size + k.last()].add(id)
         var node = 0
         better(node, id)
         for (c in k) { node = childOf(node, c); better(node, id) }
-        nextWord.add(firstWord[node])
+        nextWord[id] = firstWord[node]
         firstWord[node] = id
     }
 

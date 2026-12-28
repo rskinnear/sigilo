@@ -1,13 +1,20 @@
 package sigilo.engine
 
 import java.io.File
+import java.util.zip.ZipFile
 import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.random.Random
 import kotlin.random.asJavaRandom
 
-private fun language(code: String) =
-    Language(code, File("dictionaries/$code.words.txt").readText(), File("dictionaries/$code.pairs.txt").readText())
+/** One that comes with the app, or one that can be added to it. */
+private fun language(code: String): Language {
+    if (File("dictionaries/$code.words.txt").exists()) return Language(code, File("dictionaries/$code.words.txt").readText(), File("dictionaries/$code.pairs.txt").readText())
+    ZipFile("languages/$code.sigilo").use { zip ->
+        fun part(name: String) = zip.getInputStream(zip.getEntry(name)).use { it.readBytes() }.decodeToString()
+        return Language(code, part("words.txt"), part("pairs.txt"))
+    }
+}
 
 private class Swipe(val word: String, val before: List<String>, val xs: FloatArray, val ys: FloatArray)
 
@@ -69,7 +76,7 @@ private fun report(name: String, lexicon: Lexicon, decoder: SwipeDecoder, all: L
 }
 
 /** Spanish has no public swipes, so these are drawn: a path that misses each letter a bit and rounds the corners. */
-private fun layoutOf(code: String) = when (code) { "es" -> Layout.SPANISH; "de" -> Layout.GERMAN; else -> Layout.ENGLISH }
+private fun layoutOf(code: String) = Layout.of(Layout.usual(code))
 
 private fun swipesDrawn(codes: List<String> = listOf("es", "en"), code: String = "es") {
     val lexicon = Lexicon(layoutOf(code), codes.map(::language))

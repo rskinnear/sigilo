@@ -16,6 +16,8 @@ de eso: no pide el permiso de internet. Español e inglés a la vez.
   había escrito.
 - **Aprende solo con permiso.** Viene apagado. Se puede ver cada palabra aprendida, olvidar una o borrar todo.
 - **Sabe callarse.** En contraseñas no sugiere, no corrige y no aprende. En ventanas privadas, direcciones y correos no aprende.
+- **Más idiomas desde un archivo.** Alemán y portugués están listos, y también sirve una lista simple de palabras:
+  [cómo agregarlos](docs/languages.es.md). Entiende hasta tres a la vez.
 - Emojis con tonos de piel, tildes y símbolos al mantener las teclas, fila de números, tres alturas, claro y oscuro.
 
 Deslizar sobre la barra espaciadora mueve el cursor. Mantenerla cambia de teclado. Mantener la barra de sugerencias abre los
@@ -52,7 +54,7 @@ flowchart LR
 | | |
 | --- | --- |
 | **Internet** | La app no pide el permiso, así que Android bloquea cualquier conexión que intentara abrir. Tampoco pide ningún otro. |
-| **Qué guarda** | Los ajustes y, si se activa el aprendizaje, cuántas veces se usó cada palabra, cuál iba antes y los emojis recientes. |
+| **Qué guarda** | Los ajustes, los idiomas agregados, y cuántas palabras se escribieron y se corrigieron: dos totales para mostrarlos, no cuáles fueron. Si se activa el aprendizaje, también cuántas veces se usó cada palabra, cuál iba antes y los emojis recientes. |
 | **Dónde** | En el espacio privado de la app, que las demás no pueden leer. No entra en las copias en la nube ni se pasa a otro teléfono. |
 | **Qué lee** | Las letras alrededor del cursor, hasta 200, para conocer la frase. No las guarda. |
 
@@ -73,7 +75,7 @@ flowchart TD
     toque[Toque: puntos y tiempos] --> vista[KeyboardView<br/>¿tocar, deslizar o mantener?]
     vista -->|tocar| tocar[TapDecoder<br/>palabras que explican dónde cayeron los dedos]
     vista -->|deslizar| deslizar[SwipeDecoder<br/>palabras cuyo camino se parece al trazo]
-    lexico[(Lexicon<br/>120.000 palabras)] --> tocar & deslizar
+    lexico[(Lexicon<br/>60.000 palabras por idioma)] --> tocar & deslizar
     contexto[Context<br/>qué tan probable es cada palabra aquí,<br/>por idioma y por costumbre] --> tocar & deslizar
     tocar & deslizar --> typist[Typist<br/>mayúsculas, espacios, correcciones, deshacer]
     typist --> campo[El campo de la app]
@@ -87,7 +89,7 @@ flowchart TD
 - **Contexto.** Las dos cosas se combinan con lo probable que es cada palabra después de la anterior, en cada idioma, y con lo que
   suele escribir la persona.
 
-No hay red neuronal ni modelo que descargar: son cuentas y geometría, unas 900 líneas de Kotlin sin bibliotecas.
+No hay red neuronal ni modelo que descargar: son cuentas y geometría, unas 1.000 líneas de Kotlin sin bibliotecas.
 
 | Carpeta | Qué tiene |
 | --- | --- |
@@ -95,7 +97,7 @@ No hay red neuronal ni modelo que descargar: son cuentas y geometría, unas 900 
 | [android](android/src/main) | El teclado: teclas, emojis, ajustes y guardado |
 | [device-test](device-test/src/main/kotlin/Fingers.kt) | Usa el teclado desde afuera, como lo haría una persona |
 | [web](web) | Una demo del mismo motor en el navegador |
-| [dictionaries](dictionaries) | Palabras y pares de palabras, armados por [tools](tools) desde fuentes públicas |
+| [dictionaries](dictionaries), [languages](languages) | Palabras y pares de palabras, armados por [tools](tools) desde fuentes públicas: los que trae la app y los que se agregan |
 
 ## Qué tan bien anda
 
@@ -110,7 +112,7 @@ No hay red neuronal ni modelo que descargar: son cuentas y geometría, unas 900 
 
 Lo simulado sirve para comparar una versión con otra, no para saber cómo se siente en la mano. Las palabras anteriores se dan por bien
 escritas. Tener los dos idiomas a la vez cuesta menos de un punto frente a tener solo el correcto. No está comparado con Gboard ni con
-otros teclados.
+otros teclados. El alemán y el portugués están [medidos aparte](docs/languages.es.md).
 
 ## Compilarlo
 
@@ -124,29 +126,22 @@ Hace falta un JDK 21 y, para la app, el SDK de Android con `ANDROID_HOME` defini
 ./dev build && ./dev web   # la demo, en http://localhost:5180
 ```
 
-`./dev data` vuelve a armar los diccionarios. Baja unos 160 MB de fuentes públicas y necesita Python 3 y Hunspell con `en_US`.
+`./dev data` vuelve a armar los diccionarios. Baja unos 220 MB de fuentes públicas y necesita Python 3 y Hunspell con `en_US`.
 
 ### Otro idioma
 
-Necesita tres cosas: una lista de palabras por frecuencia, un diccionario ortográfico y frases de ejemplo. Para muchos idiomas con
-alfabeto son públicas. Hay que agregar el idioma a `LANGS` en [tools/build_data.py](tools/build_data.py), sus fuentes a
-[tools/get_data.sh](tools/get_data.sh) y, si las letras van en otro lugar, sus teclas a
-[Layout.kt](engine/src/commonMain/kotlin/Layout.kt). En una prueba con alemán, los trazos simulados salieron bien a la primera el 90%
-de las veces, como en español. Idiomas como el chino o el japonés necesitan otro motor.
-
-Por ahora eso implica compilar la app. Abrir un archivo de idioma desde los ajustes está planeado.
+No hace falta otra versión de la app: [docs/languages.es.md](docs/languages.es.md) explica cómo armar el archivo de uno y medirlo.
 
 ## Lo que falta
 
 - Leer las teclas en voz alta con TalkBack.
-- Archivos de idioma que se agreguen sin compilar la app.
 - Corregir el desvío propio de cada dedo.
-- Portugués y alemán.
+- Teclas para alfabetos distintos del latino.
 
 No va a tener buscador de GIF: necesitaría internet.
 
-Es una primera versión. Se probó en un emulador con Android 16: escritura, contraseñas, números, direcciones, la pantalla de bloqueo
-después de reiniciar y el teléfono acostado. Está hecha para Android 8 en adelante, pero no se probó en versiones anteriores.
+Es una primera versión. Se probó en un emulador con Android 16: escritura, contraseñas, números, direcciones, agregar un idioma,
+la pantalla de bloqueo después de reiniciar y el teléfono acostado. Está hecha para Android 8 en adelante, pero no se probó en versiones anteriores.
 
 ## Licencia
 
