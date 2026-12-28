@@ -9,13 +9,19 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.DocumentsContract
 import android.text.InputType
+import android.text.format.Formatter
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowInsets
 import android.view.inputmethod.InputMethodManager
+import android.widget.BaseAdapter
 import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.GridView
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
@@ -38,24 +44,29 @@ class SettingsActivity : Activity() {
     private lateinit var choose: Button
     private lateinit var languages: LinearLayout
     private lateinit var count: TextView
+    private lateinit var gifs: TextView
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         Brain.load(this) { }
         page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val edge = (20 * dp).toInt()
-        val scroll = ScrollView(this).apply {
-            addView(page)
-            clipToPadding = false
-            setOnApplyWindowInsetsListener { v, insets ->
+        val scroll = ScrollView(this).apply { addView(page); clipToPadding = false }
+        // The page goes under the buttons at the bottom, but not under the clock.
+        val screen = FrameLayout(this).apply {
+            addView(scroll)
+            setOnApplyWindowInsetsListener { _, insets ->
+                fun place(left: Int, top: Int, right: Int, bottom: Int) {
+                    setPadding(0, top, 0, 0)
+                    scroll.setPadding(edge + left, edge, edge + right, edge + bottom)
+                }
                 @Suppress("DEPRECATION")
-                if (Build.VERSION.SDK_INT >= 30) insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime() or WindowInsets.Type.displayCutout()).let {
-                    v.setPadding(edge + it.left, edge + it.top, edge + it.right, edge + it.bottom)
-                } else v.setPadding(edge + insets.systemWindowInsetLeft, edge + insets.systemWindowInsetTop, edge + insets.systemWindowInsetRight, edge + insets.systemWindowInsetBottom)
+                if (Build.VERSION.SDK_INT >= 30) insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime() or WindowInsets.Type.displayCutout()).let { place(it.left, it.top, it.right, it.bottom) }
+                else place(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
                 insets
             }
         }
-        setContentView(scroll)
+        setContentView(screen)
 
         text("Sigilo", 30f, bold = true)
         text(getString(R.string.tagline), 16f)
@@ -73,11 +84,18 @@ class SettingsActivity : Activity() {
         languages = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }.also { add(it, 4) }
         showLanguages()
         button(getString(R.string.language_add)) {
-            // The phone's own window to choose a file, opened where downloads go. It gives this app that file and no other.
-            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
-                .putExtra(DocumentsContract.EXTRA_INITIAL_URI, DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Download")), PICK)
+            pick(PICK) { this }
         }
         button(getString(R.string.language_get)) { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(getString(R.string.language_page)))) }
+
+        title(R.string.gif_title)
+        gifs = text("", 16f)
+        text(getString(R.string.gif_note), 14f)
+        button(getString(R.string.gif_add)) {
+            pick(PICK_GIFS) { putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true).putExtra(Intent.EXTRA_MIME_TYPES, arrayOf(GifProvider.MIME, "application/zip", "application/x-zip-compressed", "application/octet-stream")) }
+        }
+        button(getString(R.string.gif_see)) { seeGifs() }
+        showGifs()
 
         title(R.string.writing)
         switch(R.string.number_row, settings.numberRow) { settings.numberRow = it }
@@ -141,7 +159,9 @@ class SettingsActivity : Activity() {
 
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
         super.onActivityResult(request, result, data)
-        val uri = data?.data?.takeIf { request == PICK && result == RESULT_OK } ?: return
+        if (result != RESULT_OK) return
+        if (request == PICK_GIFS) return addGifs(data?.clipData?.let { c -> List(c.itemCount) { c.getItemAt(it).uri } } ?: listOfNotNull(data?.data))
+        val uri = data?.data ?: return
         say(R.string.language_reading)
         Thread {
             val added = try { Languages(this).add(uri) } catch (e: Languages.Refused) { runOnUiThread { say(e.reason) }; return@Thread }
@@ -154,6 +174,64 @@ class SettingsActivity : Activity() {
                 Toast.makeText(this, getString(R.string.language_added, added.name), Toast.LENGTH_LONG).show()
             }
         }.start()
+    }
+
+    /** The phone's own window to choose files, opened where downloads go. It gives this app those files and no others. */
+    private fun pick(request: Int, more: Intent.() -> Intent) = startActivityForResult(
+        Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+            .putExtra(DocumentsContract.EXTRA_INITIAL_URI, DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Download")).more(), request)
+
+    // GIFs
+
+    private fun showGifs() {
+        val all = Gifs.all(this)
+        gifs.text = if (all.isEmpty()) getString(R.string.gif_none) else getString(R.string.gif_count, all.size, Formatter.formatShortFileSize(this, all.sumOf { it.file.length() }))
+    }
+
+    private fun addGifs(uris: List<Uri>) {
+        say(R.string.gif_reading)
+        Thread {
+            val added = Gifs.Added()
+            for (uri in uris) if (!added.full) Gifs.add(this, uri, added)
+            runOnUiThread {
+                showGifs()
+                val parts = listOfNotNull(getString(R.string.gif_added, added.new), getString(R.string.gif_repeated, added.repeated).takeIf { added.repeated > 0 },
+                    getString(R.string.gif_refused, added.refused).takeIf { added.refused > 0 }, getString(R.string.gif_full).takeIf { added.full })
+                Toast.makeText(this, parts.joinToString(" · "), Toast.LENGTH_LONG).show()
+            }
+        }.start()
+    }
+
+    private fun seeGifs() {
+        val all = Gifs.all(this)
+        if (all.isEmpty()) return say(R.string.gif_none)
+        val side = (96 * dp).toInt()
+        val grid = GridView(this).apply {
+            val gap = (6 * dp).toInt()
+            numColumns = 3; horizontalSpacing = gap; verticalSpacing = gap; setPadding(gap * 3, gap * 2, gap * 3, 0)
+            adapter = object : BaseAdapter() {
+                override fun getCount() = all.size
+                override fun getItem(i: Int) = all[i]
+                override fun getItemId(i: Int) = i.toLong()
+                override fun getView(i: Int, old: View?, parent: ViewGroup): View =
+                    (old as? GifImage ?: GifView.picture(this@SettingsActivity, 0x22888888).apply { layoutParams = ViewGroup.LayoutParams(MATCH_PARENT, side) }).also { Pictures.show(it, all[i], side) }
+            }
+        }
+        val dialog = AlertDialog.Builder(this).setTitle(R.string.gif_title).setView(grid).setPositiveButton(R.string.close, null)
+            .setNegativeButton(R.string.gif_remove_all) { _, _ -> ask(getString(R.string.gif_remove_all_question), R.string.gif_remove_all) { all.forEach(Gifs::remove); showGifs() } }.show()
+        grid.setOnItemClickListener { _, _, i, _ -> dialog.dismiss(); editGif(all[i]) }
+    }
+
+    private fun editGif(gif: Gif) {
+        val edge = (20 * dp).toInt()
+        val name = EditText(this).apply { setText(gif.name); hint = getString(R.string.gif_name); isSingleLine = true; setSelectAllOnFocus(true) }
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(edge, edge, edge, 0)
+            addView(GifView.picture(this@SettingsActivity, 0).apply { scaleType = ImageView.ScaleType.FIT_CENTER; Pictures.show(this, gif, (160 * dp).toInt()) }, LinearLayout.LayoutParams(MATCH_PARENT, (160 * dp).toInt()))
+            addView(name)
+        }
+        AlertDialog.Builder(this).setView(body).setPositiveButton(R.string.save) { _, _ -> Gifs.rename(gif, name.text.toString()); seeGifs() }
+            .setNegativeButton(R.string.remove) { _, _ -> Gifs.remove(gif); showGifs(); if (Gifs.all(this).isNotEmpty()) seeGifs() }.setNeutralButton(R.string.cancel) { _, _ -> seeGifs() }.show()
     }
 
     private fun say(id: Int) = Toast.makeText(this, id, Toast.LENGTH_LONG).show()
@@ -205,5 +283,5 @@ class SettingsActivity : Activity() {
         }, 0, to)
     }
 
-    private companion object { const val PICK = 1 }
+    private companion object { const val PICK = 1; const val PICK_GIFS = 2 }
 }

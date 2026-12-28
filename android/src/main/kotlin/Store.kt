@@ -120,9 +120,10 @@ object Brain {
         if (restored || !app.getSystemService(UserManager::class.java).isUserUnlocked) return
         restored = true
         engine.personal.enabled = Settings(app).learning
-        engine.restore(learned(app).takeIf { it.exists() }?.readText() ?: "")
+        val written = learned(app).takeIf { it.exists() }?.readText() ?: ""
+        engine.restore(written)
         if (emojis.isEmpty()) recent(app).takeIf { it.exists() }?.readLines()?.let(emojis::addAll)
-        saved = known(engine)
+        saved = written to emojis.joinToString("\n") // what an older version wrote and this one wouldn't goes with the next save
     }
 
     fun setLearning(context: Context, on: Boolean) {
@@ -130,7 +131,7 @@ object Brain {
         engine?.personal?.enabled = on
     }
 
-    private fun known(engine: Engine) = engine.personal.export() to emojis.joinToString("\n")
+    private fun known(engine: Engine) = engine.export() to emojis.joinToString("\n")
 
     /** Writes down what is new. */
     fun save(context: Context) {

@@ -34,6 +34,6 @@ class Keyboard(layout: String, esWords: String, esPairs: String, enWords: String
     fun forget(word: String) = engine.personal.forget(word)
     fun forgetAll() = engine.personal.clear()
     fun learned(): Array<String> = engine.personal.known().map { "${it.first}\t${it.second}" }.toTypedArray()
-    fun save(): String = engine.personal.export()
+    fun save(): String = engine.export()
     fun restore(data: String) = engine.restore(data)
 }

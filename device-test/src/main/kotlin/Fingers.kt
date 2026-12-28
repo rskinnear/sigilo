@@ -1,12 +1,15 @@
 package sigilo.devicetest
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Activity
 import android.app.Instrumentation
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
 import android.graphics.Rect
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.text.InputType
@@ -16,23 +19,39 @@ import android.view.WindowInsets
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import android.webkit.WebView
 import android.widget.EditText
 import android.widget.LinearLayout
 import java.io.File
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
 /** An app with one field, which each test changes. */
 class Fields : Activity() {
     lateinit var field: EditText
     @Volatile var action = 0
+    lateinit var web: WebView
+    /** The last picture someone sent here. */
+    @Volatile var got: Uri? = null
 
-    override fun onCreate(state: Bundle?) { super.onCreate(state); show(InputType.TYPE_CLASS_TEXT, 0, "") }
+    override fun onCreate(state: Bundle?) { super.onCreate(state); show(InputType.TYPE_CLASS_TEXT, 0, "", gifs = true) }
 
-    fun show(type: Int, options: Int, text: String) {
+    /** A search box as Google's and Brave's: a page in the engine of Chrome, asking for no completions. */
+    fun showPage() {
+        web = WebView(this).apply {
+            settings.javaScriptEnabled = true
+            loadDataWithBaseURL(null, "<meta name=viewport content='width=device-width'><input id=q autocomplete=off autocorrect=off autocapitalize=off style='width:90%;height:60px;font-size:24px;margin-top:80px'>", "text/html", "utf-8", null)
+        }
+        setContentView(web); web.requestFocus()
+    }
+
+    fun show(type: Int, options: Int, text: String, gifs: Boolean = false) {
         action = 0
         field = EditText(this).apply {
             inputType = type; imeOptions = options; textSize = 22f
             setText(text); setSelection(text.length)
+            if (gifs && Build.VERSION.SDK_INT >= 31) setOnReceiveContentListener(arrayOf("image/gif")) { _, content -> got = content.clip.getItemAt(0).uri; null }
             setOnEditorActionListener { _, id, _ -> action = id; true }
         }
         setContentView(LinearLayout(this).apply { setPadding(40, 160, 40, 0); addView(field, LinearLayout.LayoutParams(-1, -2)) })
@@ -56,7 +75,9 @@ class Fingers : Instrumentation() {
     private val lower = InputType.TYPE_CLASS_TEXT
     private val many = sentences or InputType.TYPE_TEXT_FLAG_MULTI_LINE
 
-    override fun onCreate(args: Bundle?) { super.onCreate(args); start() }
+    /** Only one of its parts, to go faster while working on it. */
+    private var only: String? = null
+    override fun onCreate(args: Bundle?) { super.onCreate(args); only = args?.getString("only"); start() }
 
     override fun onStart() {
         try { run() } catch (e: Throwable) { failed++; out.append("FAIL stopped: ").append(e.stackTraceToString()).append('\n') }
@@ -64,11 +85,17 @@ class Fingers : Instrumentation() {
     }
 
     private fun run() {
+        uiAutomation.serviceInfo = uiAutomation.serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS }
         app = startActivitySync(Intent(targetContext, Fields::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as Fields
         app.getExternalFilesDir(null)?.listFiles()?.forEach { it.delete() } // the pictures of another time
         // The first time it has to read its dictionaries.
         check("the dictionaries are read", waitFor(20000) { open(lower); type("hols "); text() == "hola " }, true)
 
+        val parts = mapOf("writing" to ::writing, "browsers" to ::browsers, "gifs" to ::gifs, "languages" to ::languages)
+        for ((name, part) in parts) if (only == null || only == name) part()
+    }
+
+    private fun writing() {
         open(sentences); type("hols mumdo "); check("corrects taps", text(), "Hola mundo ")
         open(sentences); swipe("hola"); picture("swiped"); swipe("mundo"); check("reads swipes", text(), "Hola mundo")
         type("⌫"); check("takes back a swipe", text(), "Hola")
@@ -113,7 +140,58 @@ class Fingers : Instrumentation() {
         runOnMainSync { app.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
         SystemClock.sleep(2500); row = 54f
 
-        languages()
+    }
+
+    private fun browsers() {
+        open(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
+        type("hols"); check("an address bar is not corrected", text(), "hols")
+        at(5f, -0.4f); SystemClock.sleep(150); check("but it offers words", text() != "hols", true)
+        runOnMainSync { app.showPage() }; SystemClock.sleep(2500)
+        touch(wide / 2, 118 * dp, 60, 1500); measure()
+        type("hols mumdo "); picture("web"); check("a search box in a page is not corrected", page(), "hols mumdo ")
+        swipe("casa"); check("it can be swiped in", page(), "hols mumdo casa")
+        type(" "); at(5f, -0.4f); SystemClock.sleep(300); check("and it offers words", page().length > 17, true)
+    }
+    private fun page(): String {
+        SystemClock.sleep(300); val got = LinkedBlockingQueue<String>()
+        runOnMainSync { app.web.evaluateJavascript("document.getElementById('q').value") { got.put(it) } }
+        return got.poll(5, TimeUnit.SECONDS)?.trim('"') ?: "nothing"
+    }
+
+    /** Adds a ZIP of GIFs, sends one, looks for another by its name, and tries to read one that wasn't sent. */
+    private fun gifs() {
+        open(lower); at(3f, 3.5f); SystemClock.sleep(500); press("GIF", exact = true); picture("gifs-not-here")
+        check("a field that takes no GIFs says so", find("take GIFs from a keyboard") != null, true)
+        settings()
+        check("adds the GIFs of a ZIP", pick("gifs.zip", "Add GIFs or a ZIP") { find("3 GIFs") != null }, true)
+        back()
+        open(lower, gifs = true); at(3f, 3.5f); SystemClock.sleep(500); press("GIF", exact = true); SystemClock.sleep(800); picture("gifs")
+        check("shows them by name", listOf("gatos feliz cumpleaños", "gatos dormido", "perro corriendo").all { find(it, exact = true) != null }, true)
+        tap("perro corriendo"); check("sends one", received(), "image/gif image.gif 48x48")
+        val sent = app.got!!
+        press("Search by name"); SystemClock.sleep(900); measure(140f)
+        type("gatos cum"); SystemClock.sleep(600); picture("gifs-search")
+        check("finds by name", listOf("gatos feliz cumpleaños", "gatos dormido", "perro corriendo").count { find(it, exact = true) != null }, 1)
+        check("what is looked for isn't written in the app", text(), "")
+        tap("gatos feliz cumpleaños"); check("sends it from the search", received(), "image/gif image.gif 60x60")
+        type("\n"); SystemClock.sleep(600); tap("gatos feliz cumpleaños"); check("sends the one found", received(), "image/gif image.gif 60x60")
+        val other = sent.buildUpon().path(sent.lastPathSegment!!.reversed()).build()
+        val closed = try { app.contentResolver.openInputStream(other)?.close(); "open" } catch (e: SecurityException) { "closed" } catch (e: Exception) { e.toString() }
+        check("a GIF that wasn't sent is closed to the app", closed, "closed")
+        open(lower); type("hola "); check("and it goes back to writing", text(), "hola ")
+    }
+    private fun received(): String {
+        waitFor(3000) { app.got != null }; val uri = app.got ?: return "nothing"
+        val name = app.contentResolver.query(uri, null, null, null, null)!!.use { it.moveToFirst(); it.getString(it.getColumnIndexOrThrow("_display_name")) }
+        val head = app.contentResolver.openInputStream(uri)!!.use { it.readNBytes(10) }
+        app.got.also { SystemClock.sleep(200) }
+        return "${app.contentResolver.getType(uri)} $name ${head[6]}x${head[8]}".also { if (head.copyOf(6).decodeToString() != "GIF89a") return "not a GIF" }
+    }
+    /** With a finger, and not as a screen reader would. */
+    private fun tap(label: String) {
+        app.got = null
+        val box = Rect().also { (find(label, exact = true) ?: throw IllegalStateException("no «$label» on the screen")).getBoundsInScreen(it) }
+        touch(box.exactCenterX(), box.exactCenterY(), 60, 400)
     }
 
     /** Adds German from a file with the phone's own file window, makes it the main one, writes, and takes it away. */
@@ -140,8 +218,8 @@ class Fingers : Instrumentation() {
     // Another app's screen, read as a screen reader does
 
     /** Chooses a file in the phone's own window, which takes a moment to listen to fingers after showing its files. */
-    private fun pick(file: String, done: () -> Boolean): Boolean {
-        press("Add a language from a file")
+    private fun pick(file: String, button: String = "Add a language from a file", done: () -> Boolean): Boolean {
+        press(button)
         return waitFor(20000) { find(file, exact = true)?.let { n -> Rect().also(n::getBoundsInScreen).let { touch(it.exactCenterX(), it.exactCenterY(), 60, 1500) } }; done() }
     }
     private fun settings() {
@@ -152,7 +230,9 @@ class Fingers : Instrumentation() {
         uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
         waitFor(6000) { app.hasWindowFocus() }; SystemClock.sleep(300)
     }
-    private fun nodes(of: AccessibilityNodeInfo? = uiAutomation.rootInActiveWindow): Sequence<AccessibilityNodeInfo> = sequence {
+    /** What is on the screen, the keyboard's window included. */
+    private fun nodes() = uiAutomation.windows.asSequence().flatMap { nodes(it.root) }
+    private fun nodes(of: AccessibilityNodeInfo?): Sequence<AccessibilityNodeInfo> = sequence {
         if (of != null) { yield(of); for (i in 0 until of.childCount) yieldAll(nodes(of.getChild(i))) }
     }
     private fun find(label: String, among: String? = null, exact: Boolean = false) = nodes().firstOrNull { n ->
@@ -190,15 +270,18 @@ class Fingers : Instrumentation() {
         File(app.getExternalFilesDir(null), "$name.png").outputStream().use { uiAutomation.takeScreenshot()?.compress(Bitmap.CompressFormat.PNG, 90, it) }
     }
 
-    private fun open(type: Int, options: Int = 0, text: String = "") {
-        runOnMainSync { app.show(type, options, text) }
+    private fun open(type: Int, options: Int = 0, text: String = "", gifs: Boolean = false) {
+        runOnMainSync { app.show(type, options, text, gifs) }
         waitFor(6000) { var up = false; runOnMainSync { up = app.window.decorView.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true }; up }
-        SystemClock.sleep(350)
+        SystemClock.sleep(350); measure()
+    }
+    /** Finds the letters. [above] is what there is over the keyboard's own bar. */
+    private fun measure(above: Float = 0f) {
         runOnMainSync {
             val view = app.window.decorView
             val at = IntArray(2).also(view::getLocationOnScreen)
             val ime = view.rootWindowInsets.getInsets(WindowInsets.Type.ime()).bottom
-            top = at[1] + view.height - ime + 46 * dp
+            top = at[1] + view.height - ime + (above + 46) * dp
         }
     }
     private fun select(at: Int) { runOnMainSync { app.field.setSelection(at) }; SystemClock.sleep(150) }

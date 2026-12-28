@@ -43,6 +43,9 @@ class Lexicon(val layout: Layout, val languages: List<Language>) {
         }
     }
 
+    /** Whether it is in a dictionary, and not only among the person's words. */
+    fun inLanguages(word: String) = languages.any { it.indexOf(word) >= 0 }
+
     fun idsOf(word: String): List<Int> {
         val lower = word.lowercase()
         val out = ArrayList<Int>(2)

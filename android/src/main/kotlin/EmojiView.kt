@@ -3,7 +3,6 @@ package sigilo.keyboard
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Paint
-import android.graphics.drawable.GradientDrawable
 import android.os.SystemClock
 import android.view.Gravity
 import android.view.MotionEvent
@@ -17,12 +16,15 @@ import android.widget.PopupWindow
 import android.widget.TextView
 import kotlin.math.max
 
-/** The emojis, by groups. Held down, the ones that have skin tones offer them. */
+/** The emojis, by groups, and the GIFs. Held down, the emojis that have skin tones offer them. */
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
 class EmojiView(context: Context, private val colors: Colors, private val high: Int, private val host: KeyboardView.Host) : LinearLayout(context) {
     private val dp = resources.displayMetrics.density
     private val tabs = LinearLayout(context)
     private val grid = GridView(context)
+    private val gifs = GifView(context, colors, host)
+    private val faces = cell("☺", 22f)
+    private val moving = cell("GIF", 15f)
     private var shown: List<List<String>> = emptyList()
     private var groups: List<List<List<String>>> = emptyList()
 
@@ -37,8 +39,13 @@ class EmojiView(context: Context, private val colors: Colors, private val high: 
         grid.setOnItemClickListener { _, _, i, _ -> host.emoji(shown[i][0]) }
         grid.setOnItemLongClickListener { _, cell, i, _ -> if (shown[i].size > 1) tones(cell, shown[i]); true }
         addView(grid, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+        addView(gifs, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         val bottom = LinearLayout(context)
         bottom.addView(cell("abc", 16f).apply { setOnClickListener { host.showEmojis(false) } }, LayoutParams((64 * dp).toInt(), button))
+        bottom.addView(View(context), LayoutParams(0, button, 1f))
+        faces.setOnClickListener { open() }
+        moving.setOnClickListener { openGifs() }
+        for (tab in listOf(faces, moving)) bottom.addView(tab, LayoutParams((64 * dp).toInt(), LayoutParams.MATCH_PARENT).apply { topMargin = (5 * dp).toInt(); bottomMargin = topMargin })
         bottom.addView(View(context), LayoutParams(0, button, 1f))
         bottom.addView(eraser(), LayoutParams((64 * dp).toInt(), button))
         addView(bottom)
@@ -47,7 +54,24 @@ class EmojiView(context: Context, private val colors: Colors, private val high: 
     fun open() {
         if (groups.isEmpty()) load()
         show(if (Brain.emojis.isEmpty()) 1 else 0)
+        turn(false)
     }
+
+    fun openGifs(looking: String = "") { gifs.open(looking); turn(true) }
+
+    /** Between one and the other. */
+    private fun turn(toGifs: Boolean) {
+        tabs.visibility = if (toGifs) GONE else VISIBLE
+        grid.visibility = tabs.visibility
+        gifs.visibility = if (toGifs) VISIBLE else GONE
+        if (!toGifs) gifs.close()
+        faces.background = if (toGifs) null else plate(colors.side)
+        moving.background = if (toGifs) plate(colors.side) else null
+        moving.setTextColor(if (host.takesGifs()) colors.ink else colors.soft)
+        moving.alpha = if (host.takesGifs()) 1f else 0.6f
+    }
+
+    fun close() = gifs.close()
 
     private fun load() {
         val pen = Paint()
@@ -70,7 +94,7 @@ class EmojiView(context: Context, private val colors: Colors, private val high: 
         grid.setSelection(0)
     }
 
-    private fun plate(color: Int) = GradientDrawable().apply { setColor(color); cornerRadius = 8 * dp }
+    private fun plate(color: Int) = GifView.plate(color, dp)
 
     private fun cell(text: String, size: Float) = TextView(context).apply {
         this.text = text; textSize = size; gravity = Gravity.CENTER; setTextColor(colors.ink)

@@ -16,7 +16,7 @@
     <string name="system">Same as the phone</string><string name="light">Light</string><string name="dark">Dark</string>
     <string name="learning">Learning</string>
     <string name="learn">Learn from what I type</string>
-    <string name="learn_note">It counts which words you use and which one follows which. Never in passwords or private windows. It stays on this phone and is left out of backups.</string>
+    <string name="learn_note">It counts which words you use and which one follows which. Never in passwords or private windows. A word that isn’t in the dictionaries is only saved the third time. It stays on this phone and is left out of backups.</string>
     <string name="see_learned">See what it learned</string>
     <string name="learned">Learned</string>
     <string name="nothing_learned">Nothing yet.</string>
@@ -50,4 +50,23 @@
     <string name="count_reset">Start again from zero</string>
     <string name="remove">Remove</string>
     <string name="language_page">https://github.com/rskinnear/sigilo/blob/main/docs/languages.md</string>
+    <string name="gif_title">GIFs</string>
+    <string name="gif_none">No GIFs yet.</string>
+    <string name="gif_count">%1$d GIFs, %2$s</string>
+    <string name="gif_note">Download them with your browser, on their own or in a ZIP, and add them here. Sigilo keeps a copy on this phone. The app you send one to gets the picture, not its name.</string>
+    <string name="gif_add">Add GIFs or a ZIP</string>
+    <string name="gif_see">See, name or remove them</string>
+    <string name="gif_name">Words to find it</string>
+    <string name="gif_reading">Copying the GIFs…</string>
+    <string name="gif_added">Added: %d</string>
+    <string name="gif_repeated">Already there: %d</string>
+    <string name="gif_refused">Not a GIF, or too big: %d</string>
+    <string name="gif_full">Not all of them fit.</string>
+    <string name="gif_remove_all">Remove all</string>
+    <string name="gif_remove_all_question">Remove all the GIFs from Sigilo? The files you downloaded stay where they are.</string>
+    <string name="gif_search">Search by name</string>
+    <string name="gif_clear">Clear the search</string>
+    <string name="gif_not_found">None with that name</string>
+    <string name="gif_not_here">This app doesn’t take GIFs from a keyboard.</string>
+    <string name="save">Save</string>
 </resources>

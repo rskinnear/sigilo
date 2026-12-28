@@ -16,8 +16,13 @@ de eso: no pide el permiso de internet. Español e inglés a la vez.
   había escrito.
 - **Aprende solo con permiso.** Viene apagado. Se puede ver cada palabra aprendida, olvidar una o borrar todo.
 - **Sabe callarse.** En contraseñas no sugiere, no corrige y no aprende. En ventanas privadas, direcciones y correos no aprende.
+  Si una app pide no dar sugerencias, no las da, salvo en los navegadores: lo piden en la barra de direcciones y en casi todos
+  los buscadores, así que ahí Sigilo ofrece palabras, pero no corrige ni aprende.
 - **Más idiomas desde un archivo.** Alemán y portugués están listos, y también sirve una lista simple de palabras:
   [cómo agregarlos](docs/languages.es.md). Entiende hasta tres a la vez.
+- **GIF del propio teléfono.** Se agregan en los ajustes, sueltos o en un ZIP. Aparecen junto a los emojis, los últimos usados
+  primero, y se buscan por nombre. Se pueden enviar en las apps que reciben imágenes de un teclado. Tienen que ser archivos
+  `.gif`: los que guarda WhatsApp son videos.
 - Emojis con tonos de piel, tildes y símbolos al mantener las teclas, fila de números, tres alturas, claro y oscuro.
 
 Deslizar sobre la barra espaciadora mueve el cursor. Mantenerla cambia de teclado. Mantener la barra de sugerencias abre los
@@ -54,8 +59,9 @@ flowchart LR
 | | |
 | --- | --- |
 | **Internet** | La app no pide el permiso, así que Android bloquea cualquier conexión que intentara abrir. Tampoco pide ningún otro. |
-| **Qué guarda** | Los ajustes, los idiomas agregados, y cuántas palabras se escribieron y se corrigieron: dos totales para mostrarlos, no cuáles fueron. Si se activa el aprendizaje, también cuántas veces se usó cada palabra, cuál iba antes y los emojis recientes. |
-| **Dónde** | En el espacio privado de la app, que las demás no pueden leer. No entra en las copias en la nube ni se pasa a otro teléfono. |
+| **Qué guarda** | Los ajustes, los idiomas y GIF agregados, y cuántas palabras se escribieron y se corrigieron: dos totales para mostrarlos, no cuáles fueron. Si se activa el aprendizaje, también cuántas veces se usó cada palabra, cuál iba antes, y los emojis y GIF recientes. Nunca textos enteros, fechas ni en qué app se escribió. |
+| **Qué deja afuera** | Números y signos. Una palabra que no está en los diccionarios queda solo en memoria hasta la tercera vez que se escribe, y se pierde si el teclado se reinicia antes. La que iba antes de cada una se guarda solo si el par se repite. Una contraseña escrita en un campo de contraseña nunca se aprende; una escrita varias veces en un campo común podría aprenderse. |
+| **Dónde** | En el espacio privado de la app, que las demás no pueden leer. No entra en las copias en la nube ni se pasa a otro teléfono, así que conviene guardar los GIF también en otro lado. Una app recibe solo el GIF que se le envía, sin su nombre. |
 | **Qué lee** | Las letras alrededor del cursor, hasta 200, para conocer la frase. No las guarda. |
 
 Para comprobarlo sin creerle a esta página:
@@ -94,7 +100,7 @@ No hay red neuronal ni modelo que descargar: son cuentas y geometría, unas 1.00
 | Carpeta | Qué tiene |
 | --- | --- |
 | [engine](engine/src/commonMain/kotlin) | Los decodificadores y la lógica de escritura, en Kotlin Multiplatform. No abre archivos ni conexiones. |
-| [android](android/src/main) | El teclado: teclas, emojis, ajustes y guardado |
+| [android](android/src/main) | El teclado: teclas, emojis, GIF, ajustes y guardado |
 | [device-test](device-test/src/main/kotlin/Fingers.kt) | Usa el teclado desde afuera, como lo haría una persona |
 | [web](web) | Una demo del mismo motor en el navegador |
 | [dictionaries](dictionaries), [languages](languages) | Palabras y pares de palabras, armados por [tools](tools) desde fuentes públicas: los que trae la app y los que se agregan |
@@ -138,10 +144,10 @@ No hace falta otra versión de la app: [docs/languages.es.md](docs/languages.es.
 - Corregir el desvío propio de cada dedo.
 - Teclas para alfabetos distintos del latino.
 
-No va a tener buscador de GIF: necesitaría internet.
+No va a buscar GIF en línea: necesitaría internet.
 
-Es una primera versión. Se probó en un emulador con Android 16: escritura, contraseñas, números, direcciones, agregar un idioma,
-la pantalla de bloqueo después de reiniciar y el teléfono acostado. Está hecha para Android 8 en adelante, pero no se probó en versiones anteriores.
+Es una primera versión. Se probó en un emulador con Android 16: escritura, contraseñas, números, direcciones, el buscador
+de una página web, agregar un idioma y GIF, la pantalla de bloqueo después de reiniciar y el teléfono acostado. Está hecha para Android 8 en adelante, pero no se probó en versiones anteriores.
 
 ## Licencia
 

@@ -15,7 +15,7 @@
     <string name="system">Los del teléfono</string><string name="light">Claro</string><string name="dark">Oscuro</string>
     <string name="learning">Aprendizaje</string>
     <string name="learn">Aprender de lo que escribo</string>
-    <string name="learn_note">Cuenta qué palabras se usan y cuál sigue a cuál. Nunca en contraseñas ni en ventanas privadas. Queda en este teléfono y no entra en las copias de seguridad.</string>
+    <string name="learn_note">Cuenta qué palabras se usan y cuál sigue a cuál. Nunca en contraseñas ni en ventanas privadas. Una palabra que no está en los diccionarios se guarda recién a la tercera vez. Queda en este teléfono y no entra en las copias de seguridad.</string>
     <string name="see_learned">Ver lo aprendido</string>
     <string name="learned">Lo aprendido</string>
     <string name="nothing_learned">Todavía nada.</string>
@@ -49,4 +49,23 @@
     <string name="count_reset">Volver a cero</string>
     <string name="remove">Quitar</string>
     <string name="language_page">https://github.com/rskinnear/sigilo/blob/main/docs/languages.es.md</string>
+    <string name="gif_title">GIF</string>
+    <string name="gif_none">Todavía no hay GIF.</string>
+    <string name="gif_count">%1$d GIF, %2$s</string>
+    <string name="gif_note">Se descargan con el navegador, sueltos o en un ZIP, y se agregan aquí. Sigilo guarda una copia en este teléfono. La app a la que se envía uno recibe la imagen, no su nombre.</string>
+    <string name="gif_add">Agregar GIF o un ZIP</string>
+    <string name="gif_see">Verlos, nombrarlos o quitarlos</string>
+    <string name="gif_name">Palabras para encontrarlo</string>
+    <string name="gif_reading">Copiando los GIF…</string>
+    <string name="gif_added">Agregados: %d</string>
+    <string name="gif_repeated">Ya estaban: %d</string>
+    <string name="gif_refused">No son GIF, o son muy grandes: %d</string>
+    <string name="gif_full">No entraron todos.</string>
+    <string name="gif_remove_all">Quitar todos</string>
+    <string name="gif_remove_all_question">¿Quitar todos los GIF de Sigilo? Los archivos descargados se quedan donde están.</string>
+    <string name="gif_search">Buscar por nombre</string>
+    <string name="gif_clear">Borrar la búsqueda</string>
+    <string name="gif_not_found">Ninguno con ese nombre</string>
+    <string name="gif_not_here">Esta app no recibe GIF desde un teclado.</string>
+    <string name="save">Guardar</string>
 </resources>

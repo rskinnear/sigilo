@@ -62,7 +62,7 @@ class EngineTest {
     }
     @Test fun learnsAWordAndForgetsIt() {
         val e = engine().apply { personal.enabled = true }
-        e.learn(null, "sigilo")
+        repeat(2) { e.learn(null, "sigilo") }
         assertFalse("sigilo" in e.draw("sigilo"))
         e.learn(null, "sigilo")
         assertEquals("sigilo", e.draw("sigilo").first())
@@ -72,14 +72,26 @@ class EngineTest {
         e.personal.forget("sigilo")
         assertTrue(e.personal.known().isEmpty())
         assertNull(e.taps("sigilp").correction)
-        assertFalse(e.personal.export().contains("sigilo"))
+        assertFalse(e.export().contains("sigilo"))
     }
     @Test fun savesAndRestores() {
         val a = engine().apply { personal.enabled = true }
-        repeat(2) { a.learn("la", "Aguacatala") }
-        val b = engine().apply { personal.enabled = true; restore(a.personal.export()) }
+        repeat(3) { a.learn("la", "Aguacatala") }
+        val b = engine().apply { personal.enabled = true; restore(a.export()) }
         assertEquals(a.personal.known(), b.personal.known())
         assertEquals("Aguacatala", b.draw("aguacatala").first())
+    }
+    /** A password in a chat, or a sentence said once, can't be read in what is written down. */
+    @Test fun writesDownOnlyWhatIsUsual() {
+        val e = engine().apply { personal.enabled = true }
+        e.learn(null, "casa"); e.learn("casa", "xkqzpw"); e.learn("xkqzpw", "pero"); e.learn("pero", "perro")
+        assertEquals("\tperro\t1\n\tpero\t1\n^\tcasa\t1".lines().sorted(), e.export().lines())
+        e.learn("pero", "perro"); e.learn("casa", "xkqzpw")
+        assertContains(e.export(), "pero\tperro\t2")
+        assertFalse(e.export().contains("xkqzpw"))
+        e.learn("casa", "xkqzpw")
+        assertContains(e.export(), "casa\txkqzpw\t3")
+        assertEquals(3, engine().apply { personal.enabled = true; restore(e.export()) }.personal.timesWritten("xkqzpw"))
     }
     @Test fun unlearns() {
         val e = engine().apply { personal.enabled = true }

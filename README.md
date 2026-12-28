@@ -17,9 +17,13 @@ it: it doesn't ask for the internet permission. Spanish and English at the same 
 - **Learns only if you say so.** It is off until you turn it on. You can see every word it learned, forget one, or erase
   everything.
 - **Knows when to stay quiet.** Nothing is suggested, corrected or learned in passwords. Nothing is learned in private
-  windows, addresses and emails.
+  windows, addresses and emails. When an app asks for no suggestions there are none, except in browsers: they ask for it in
+  the address bar and in most search boxes, so there Sigilo offers words, but doesn't correct or learn.
 - **More languages from a file.** German and Portuguese are ready, and a plain list of words works too:
   [how to add them](docs/languages.md). It understands up to three at once.
+- **GIFs from your phone.** Add your own in the settings, one by one or in a ZIP. They appear next to the emojis, the last used
+  first, and you search them by name. They can be sent in apps that take pictures from a keyboard. They must be `.gif` files:
+  the ones WhatsApp saves are videos.
 - Emojis with skin tones, accents and symbols on held keys, number row, three key heights, light and dark.
 
 Slide on the space bar to move the cursor. Hold it to change keyboards. Hold the suggestions bar to open the settings.
@@ -55,8 +59,9 @@ flowchart LR
 | | |
 | --- | --- |
 | **Internet** | The app doesn't ask for the permission, so Android blocks any connection it tried to open. It asks for no other permission either. |
-| **What it stores** | Its settings, the languages you add, and how many words you wrote and it corrected: two totals to show you, not which words. If you turn learning on, also how many times you used each word, which word came before, and your recent emojis. |
-| **Where** | In the app's private storage, which other apps can't read. It is left out of cloud backups and phone transfers. |
+| **What it stores** | Its settings, the languages and GIFs you add, and how many words you wrote and it corrected: two totals to show you, not which words. If you turn learning on, also how many times you used each word, which word came before, and your recent emojis and GIFs. Never whole texts, dates, or the app you wrote in. |
+| **What it leaves out** | Numbers and signs. A word that is not in the dictionaries is only in memory until the third time you write it, and is lost if the keyboard restarts before. The word before each one is only saved when the pair repeats. A password typed in a password field is never learned; one typed in a normal field several times could be. |
+| **Where** | In the app's private storage, which other apps can't read. It is left out of cloud backups and phone transfers, so keep your own copy of the GIFs. An app gets only the GIF you send it, without its name. |
 | **What it reads** | The letters around the cursor, up to 200, to know the sentence. They are not stored. |
 
 To check it without trusting this page:
@@ -95,7 +100,7 @@ There is no neural network and no model to download: it is counting and geometry
 | Folder | What is in it |
 | --- | --- |
 | [engine](engine/src/commonMain/kotlin) | The decoders and the typing logic, in Kotlin Multiplatform. It opens no files and no connections. |
-| [android](android/src/main) | The keyboard: keys, emojis, settings and storage |
+| [android](android/src/main) | The keyboard: keys, emojis, GIFs, settings and storage |
 | [device-test](device-test/src/main/kotlin/Fingers.kt) | Uses the keyboard from outside, as a person would |
 | [web](web) | A demo of the same engine in a browser, in Spanish |
 | [dictionaries](dictionaries), [languages](languages) | Words and pairs of words, built by [tools](tools) from public sources: the ones in the app, and the ones to add |
@@ -139,10 +144,10 @@ It doesn't take a new version of the app: [docs/languages.md](docs/languages.md)
 - Correcting each finger's own drift.
 - Keys for alphabets other than the Latin one.
 
-GIF search won't be added: it would need the internet.
+Searching for GIFs online won't be added: it would need the internet.
 
-This is a first version. It was tested on an Android 16 emulator: typing, passwords, numbers, addresses, adding a language,
-the lock screen after a restart, and turning the phone sideways. It is built for Android 8 and later, but older versions have not been tried.
+This is a first version. It was tested on an Android 16 emulator: typing, passwords, numbers, addresses, a search box in
+a web page, adding a language and GIFs, the lock screen after a restart, and turning the phone sideways. It is built for Android 8 and later, but older versions have not been tried.
 
 ## Licence
 

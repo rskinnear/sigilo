@@ -62,7 +62,21 @@ class Personal {
         return -ln((1 - weight) * general + weight * after)
     }
 
-    fun export(): String = pairs.entries.flatMap { (b, next) -> next.map { (w, n) -> "$b\t$w\t$n" } }.joinToString("\n")
+    /**
+     * What may be written down, which is less than what is remembered meanwhile. A word that isn't [common] could be a
+     * password that someone wrote in the wrong field, so it waits until it is clearly one of their words. And the word
+     * before is only told if the two were together more than once: otherwise whole sentences could be put together again.
+     */
+    fun export(common: (String) -> Boolean): String {
+        val usual = words.filter { it.value >= USUAL }.keys.mapTo(HashSet()) { it.lowercase() }
+        fun safe(word: String) = common(word) || word.lowercase() in usual
+        val lines = HashMap<String, Int>()
+        for ((before, next) in pairs) for ((word, n) in next) if (safe(word)) {
+            val told = if (before == START || (n > 1 && safe(before))) before else UNTOLD
+            lines["$told\t$word"] = (lines["$told\t$word"] ?: 0) + n
+        }
+        return lines.entries.map { "${it.key}\t${it.value}" }.sorted().joinToString("\n")
+    }
 
     fun import(data: String) {
         clear()
@@ -75,5 +89,10 @@ class Personal {
         }
     }
 
-    private companion object { const val START = "^" }
+    companion object {
+        /** How many times make a new word one of the person's: fewer can be a typo, or something said once. */
+        const val USUAL = 3
+        private const val START = "^"
+        private const val UNTOLD = ""
+    }
 }

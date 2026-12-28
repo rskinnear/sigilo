@@ -15,15 +15,17 @@ class Engine(val layout: Layout, languages: List<Language>) {
 
     fun next(before: List<String>, limit: Int = 3): List<Candidate> = context(before).next(limit)
 
-    /** A new word joins the dictionary the second time it is written: once can be a typo. */
+    /** A new word joins the dictionary when it has been written a few times. */
     fun learn(before: String?, word: String) {
         personal.learn(before, word)
-        if (personal.timesWritten(word) >= 2) lexicon.addPersonal(word)
+        if (personal.timesWritten(word) >= Personal.USUAL) lexicon.addPersonal(word)
     }
+
+    fun export(): String = personal.export(lexicon::inLanguages)
 
     fun restore(data: String) {
         personal.import(data)
-        personal.known().filter { it.second >= 2 }.forEach { lexicon.addPersonal(it.first) }
+        personal.known().filter { it.second >= Personal.USUAL }.forEach { lexicon.addPersonal(it.first) }
     }
 
     private fun context(before: List<String>) = Context(lexicon, personal, before)

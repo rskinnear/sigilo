@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ./dev test | apk | install | device [FOLDER] | build | web | phone | data [es|en|de|pt|swipes ...] | eval [taps-es|taps-en|swipes|swipes-dev|swipes-es|taps:de:de+es+en|train ...]
+# ./dev test | apk | install | device [FOLDER [writing|browsers|gifs|languages]] | build | web | phone | data [es|en|de|pt|swipes ...] | eval [taps-es|taps-en|swipes|swipes-dev|swipes-es|taps:de:de+es+en|train ...]
 set -euo pipefail
 cd "$(dirname "$0")"
 [ -d .tools/jdk ] && export JAVA_HOME="$PWD/.tools/jdk"
@@ -22,12 +22,13 @@ case "${1:-}" in
     adb -e install -r "$apk" >/dev/null; adb -e install -r device-test/build/outputs/apk/debug/device-test-debug.apk >/dev/null
     adb -e shell pm clear io.github.rskinnear.sigilo >/dev/null
     # A language, a plain list of words, and a text that is neither.
-    adb -e shell 'rm -f /sdcard/Download/{de.sigilo,it_500.txt,license.txt}'
+    adb -e shell 'rm -f /sdcard/Download/{de.sigilo,it_500.txt,license.txt,gifs.zip}'
     adb -e push languages/de.sigilo /sdcard/Download/ >/dev/null; adb -e push LICENSE /sdcard/Download/license.txt >/dev/null
+    gifs=$(mktemp -d); python3 -I device-test/make_gifs.py "$gifs"; adb -e push "$gifs/gifs.zip" /sdcard/Download/ >/dev/null; rm -r "$gifs"
     head -500 dictionaries/en.words.txt | cut -d' ' -f1 | adb -e shell 'cat > /sdcard/Download/it_500.txt'
     adb -e shell "ime enable $ime && ime set $ime && settings put secure show_ime_with_hard_keyboard 1" >/dev/null
     adb -e logcat -c
-    result=$(adb -e shell am instrument -w sigilo.devicetest/.Fingers); echo "$result"
+    result=$(adb -e shell am instrument -w ${3:+-e only "$3"} sigilo.devicetest/.Fingers); echo "$result"
     [ -z "${2:-}" ] || adb -e pull /sdcard/Android/data/sigilo.devicetest/files/. "$2" >/dev/null
     crashes=$(adb -e logcat -d -b crash); [ -z "$crashes" ] || { echo "$crashes"; exit 1; }
     grep -q 'ALL OK' <<<"$result" ;;

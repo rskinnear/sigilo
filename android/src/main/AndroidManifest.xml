@@ -23,5 +23,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Closed to every app. Android opens it only to the one a GIF is sent to, and only for that GIF. -->
+        <provider android:name=".GifProvider" android:authorities="${applicationId}.gifs" android:exported="false" android:grantUriPermissions="true" />
     </application>
 </manifest>

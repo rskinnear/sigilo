@@ -51,6 +51,11 @@ class KeyboardView(
         fun showEmojis(on: Boolean)
         fun emoji(text: String)
         fun eraseEmoji()
+        /** Whether the app being written in takes them. */
+        fun takesGifs(): Boolean
+        fun gif(gif: Gif)
+        fun searchGifs()
+        fun showGifs(looking: String)
     }
 
     private enum class Kind { LETTER, SIGN, SHIFT, ERASE, MODE, EMOJI, SPACE, ENTER }
