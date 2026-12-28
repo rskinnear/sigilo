@@ -73,13 +73,11 @@ flowchart TD
     toque[Toque: puntos y tiempos] --> vista[KeyboardView<br/>¿tocar, deslizar o mantener?]
     vista -->|tocar| tocar[TapDecoder<br/>palabras que explican dónde cayeron los dedos]
     vista -->|deslizar| deslizar[SwipeDecoder<br/>palabras cuyo camino se parece al trazo]
-    antes[Las palabras anteriores] --> contexto[Context<br/>¿qué tan probable es cada palabra aquí,<br/>y en qué idioma?]
-    personal[(Personal<br/>las costumbres propias)] --> contexto
     lexico[(Lexicon<br/>120.000 palabras)] --> tocar & deslizar
-    contexto --> tocar & deslizar
+    contexto[Context<br/>qué tan probable es cada palabra aquí,<br/>por idioma y por costumbre] --> tocar & deslizar
     tocar & deslizar --> typist[Typist<br/>mayúsculas, espacios, correcciones, deshacer]
     typist --> campo[El campo de la app]
-    typist -->|si el aprendizaje está activo| personal
+    typist -->|si el aprendizaje está activo| personal[(Personal<br/>las costumbres, para Context)]
 ```
 
 - **Tocar.** Busca en un árbol con todas las palabras las que mejor explican dónde cayó cada dedo, contando letras de más, de menos

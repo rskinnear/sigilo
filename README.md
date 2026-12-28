@@ -75,13 +75,11 @@ flowchart TD
     touch[Touch: points and times] --> view[KeyboardView<br/>tap, swipe or hold?]
     view -->|tap| taps[TapDecoder<br/>words that explain where the fingers fell]
     view -->|swipe| swipes[SwipeDecoder<br/>words whose path looks like the trace]
-    before[The words before] --> context[Context<br/>how likely is each word here,<br/>and in which language?]
-    personal[(Personal<br/>your own habits)] --> context
     lexicon[(Lexicon<br/>120,000 words)] --> taps & swipes
-    context --> taps & swipes
+    context[Context<br/>how likely is each word here,<br/>by language and by your habits] --> taps & swipes
     taps & swipes --> typist[Typist<br/>capitals, spaces, corrections, undo]
     typist --> field[The app's text field]
-    typist -->|if learning is on| personal
+    typist -->|if learning is on| personal[(Personal<br/>your habits, for Context)]
 ```
 
 - **Tapping.** It searches a tree with every word for the ones that best explain where each finger fell, counting letters that
