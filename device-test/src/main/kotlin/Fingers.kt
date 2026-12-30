@@ -105,6 +105,8 @@ class Fingers : Instrumentation() {
         open(lower, text = "calle "); type("⌫⌫⌫ma "); check("goes on with a word already there", text(), "calma ")
         open(lower); together("casa"); type(" "); check("overlapping fingers", text(), "casa ")
         open(lower); letter('a', 600); check("a held key", text(), "á")
+        open(lower); type("ni"); letter('n', 600); type("o "); check("ñ is under n too", text(), "niño ")
+        open(lower); letter('c', 600); check("ç is under c", text(), "ç")
         open(lower); type("hola?"); check("signs", text(), "hola?")
         open(lower, text = "hola mundo bien casa"); at(9.25f, 2.5f, 3500); check("holding erase", text(), "")
         open(many); type("hola\nmundo "); check("a new line", text(), "Hola\nMundo ")
@@ -208,11 +210,17 @@ class Fingers : Instrumentation() {
         back()
         check("reads the new language", waitFor(15000) { open(sentences); german("schöbe "); text() == "Schöne " }, true)
         german("grüse "); check("corrects in the new language", text(), "Schöne Grüße "); picture("german")
+        open(lower); at(7.5f * 10 / 11, 2.5f, 600); check("ñ is under n when it has no key", text(), "ñ"); picture("german-corners")
         open(lower); at(5.5f * 10 / 11, 0.5f, 600); check("the numbers stay in their place", text(), "6")
         settings(); press("Remove Deutsch"); SystemClock.sleep(500); press("Remove", exact = true); SystemClock.sleep(1500)
         check("takes it away", find("Deutsch") == null, true)
         back()
         check("and goes on in the others", waitFor(15000) { open(sentences); type("hols mumdo "); text() == "Hola mundo " }, true)
+        // Without ñ in the middle row, only the other two rows stay where they were.
+        settings(); press("English", among = "android.widget.RadioButton"); SystemClock.sleep(500); back()
+        check("changes the main language", waitFor(15000) { open(lower); type("porwue "); text() == "porque " }, true); picture("english-corners")
+        open(lower); type("ni"); letter('n', 600); type("o "); check("ñ is under n in English", text(), "niño ")
+        settings(); press("Español", among = "android.widget.RadioButton"); SystemClock.sleep(500); back()
     }
 
     // Another app's screen, read as a screen reader does

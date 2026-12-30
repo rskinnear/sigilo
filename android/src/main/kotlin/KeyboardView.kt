@@ -249,7 +249,12 @@ class KeyboardView(
         val usual = MORE[key.label[0]] ?: ""
         if (key.kind != Kind.LETTER) return usual
         val own = typist.engine?.accents?.get(key.label[0]) ?: usual.take(1)
-        return (own + digit(key.label[0]) + usual).filter { !layout.has(it) }.toList().distinct().joinToString("").take(9)
+        return (own + digit(key.label[0]) + usual).filter { it != key.label[0] }.toList().distinct().joinToString("").take(9)
+    }
+    /** In the corner of a key, the letter it hides that is one of its own in some language in use, and not just a vowel with a mark. */
+    private fun hidden(key: Key): String {
+        val c = typist.engine?.accents?.get(key.label[0])?.firstOrNull { it in "ñçß" } ?: return ""
+        return (if (typist.shift != Shift.OFF && c != 'ß') c.uppercaseChar() else c).toString()
     }
     /** The row at the top gives the numbers, whatever its letters are. */
     private fun digit(c: Char) = layout.rows[0].indexOf(c).let { if (it in 0..9) "1234567890".substring(it, it + 1) else "" }
@@ -268,6 +273,8 @@ class KeyboardView(
                 when {
                     f.swiping -> typist.swipe(FloatArray(f.xs.size) { across(f.xs[it]) }, FloatArray(f.ys.size) { down(f.ys[it]) })
                     chosen == null -> typist.tap(across(f.xs[0]), down(f.ys[0]))
+                    // Where its own key is, if it has one.
+                    layout.has(chosen) -> layout.letters.indexOf(chosen).let { typist.tap(layout.x[it], layout.y[it], chosen) }
                     chosen.isLetter() && chosen !in "ªº" -> typist.tap(across(key.box.centerX()), down(key.box.centerY()), chosen)
                     else -> typist.sign(chosen.toString())
                 }
@@ -407,7 +414,8 @@ class KeyboardView(
             Kind.SPACE -> text(c, spaceBar, x, y, 13f, if (pressed) color else colors.soft)
             Kind.ENTER -> icon(c, enterIcon, x, y, color)
         }
-        if (k.hint.isNotEmpty() && !pressed) text(c, k.hint, k.box.right - gap - 8 * dp, k.box.top + gap + 9 * dp, 10.5f, colors.soft)
+        val hint = k.hint.ifEmpty { if (k.kind == Kind.LETTER) hidden(k) else "" }
+        if (hint.isNotEmpty() && !pressed) text(c, hint, k.box.right - gap - 8 * dp, k.box.top + gap + 9 * dp, 10.5f, colors.soft)
     }
 
     private fun shown(k: Key) = if (k.kind == Kind.LETTER && typist.shift != Shift.OFF) k.label.uppercase() else k.label

@@ -19,8 +19,9 @@ choose it, and gives Sigilo that one file and nothing else.
 
 Measured on **simulated** typing, with Spanish and English on at the same time. Nobody has used them for daily writing yet.
 
-It understands up to three languages at once. The main one decides the keys and wins a tie. A third language costs Spanish
-little: it fixes 89.4% of the wrong words with German on, 88.7% with Portuguese, and 89.8% with neither.
+It understands up to three languages at once. The main one decides the keys and wins a tie. The marked letters of the others come up
+when a key is held; an ñ, ç or ß without a key of its own is shown in the corner of the one that has it. A third language costs
+Spanish little: it fixes 89.4% of the wrong words with German on, 88.7% with Portuguese, and 89.8% with neither.
 
 ## Any other language
 

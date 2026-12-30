@@ -19,8 +19,10 @@ de Android, que le da a Sigilo ese archivo y ninguno más.
 
 Medido con escritura **simulada**, con español e inglés activos al mismo tiempo. Todavía nadie los usó para escribir a diario.
 
-Entiende hasta tres idiomas a la vez. El principal decide las teclas y gana en un empate. Un tercer idioma le cuesta poco al
-español: corrige el 89,4% de las palabras mal escritas con alemán activo, el 88,7% con portugués y el 89,8% sin ninguno.
+Entiende hasta tres idiomas a la vez. El principal decide las teclas y gana en un empate. Las letras con marcas de los otros salen
+al mantener presionada una tecla; si la ñ, la ç o la ß no tienen tecla propia, se ven en la esquina de la que las tiene. Un tercer
+idioma le cuesta poco al español: corrige el 89,4% de las palabras mal escritas con alemán activo, el 88,7% con portugués y el 89,8%
+sin ninguno.
 
 ## Cualquier otro idioma
 
